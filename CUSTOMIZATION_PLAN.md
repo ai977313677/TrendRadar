@@ -35,7 +35,7 @@ git merge --ff-only upstream/master
 git switch -c custom
 ```
 
-- GitHub 仓库默认分支设为 `custom`（Actions 的 schedule 只跑默认分支，定时任务即定制版）。
+- GitHub 仓库默认分支设为 `custom`（仅影响仓库首页展示的代码视图；部署在自己的服务器上，不依赖 GitHub Actions schedule，此设置纯为方便查看）。
 - 同步上游：`fetch upstream` → master `--ff-only` 合并 → custom `merge master`。
 - 开启 `git config rerere.enabled true`，重复冲突只解一次。
 - 每次同步后检查：`git diff upstream/master -- config/`（上游是否新增配置键），跑 `uv sync --frozen`、`python -m trendradar --doctor`、`python -m unittest discover tests`。
@@ -185,7 +185,7 @@ output/
   news/2026-12-01.json     ← 按天归档
 ```
 
-与 HTML 同目录，S3 存储时随 `save_html_report` 同模式上传；GitHub Actions 部署时拷入 `cloudflare_dist/`（改 [crawler.yml](file:///workspace/.github/workflows/crawler.yml) 的 Pages 部署步骤）。
+输出：`output/index.json`（最新）+ `output/news/YYYY-MM-DD.json`（按天归档）。自部署场景下本地直接写盘，由自有静态服务（nginx 等）或 S3 暴露给 APP；无需改动任何 GitHub workflow。
 
 ### 5.3 字段契约（APP 消费）
 
@@ -267,13 +267,14 @@ output/
 | 文件 | 改动 |
 |---|---|
 | 新增 `trendradar/report/json_exporter.py`（约 200 行） | 单向转换：流水线已有数据 → 上述 JSON，不反向解析 |
-| `StorageManager`（storage 模块） | 新增 `save_json_report(local_path, remote_path)`，复用 save_html_report 模式（本地写 + S3 上传） |
+| `StorageManager`（storage 模块） | 新增 `save_json_report(local_path, remote_path)`，复用 save_html_report 模式（本地写 + 可选 S3 上传） |
 | [trendradar/__main__.py](file:///workspace/trendradar/__main__.py) | HTML 生成后追加一行调用 |
-| [crawler.yml](file:///workspace/.github/workflows/crawler.yml) | Pages 部署步骤把 index.json 拷入 cloudflare_dist |
 
 ---
 
-## 六、改造 4：调度（纯 YAML，不改代码）
+## 六、改造 4：调度与部署形态（自部署，纯 YAML + 服务器 cron）
+
+部署形态：**运行在自己的服务器上**（cron / systemd timer 每小时触发 `python -m trendradar`），不使用 GitHub Actions 定时。仓库内的 `crawler.yml` 保持原样或直接不启用 Actions 即可——试用期逻辑只存在于该 workflow 内，程序本体无任何限制。
 
 config.yaml：
 
@@ -351,7 +352,7 @@ custom:
 |---|---|---|---|---|
 | 模型档案 | 0 | loader.py、filter.py、analyzer.py、translator.py、doctor.py | 每处 1-5 行 | 极小 |
 | source_policy | core/source_policy.py | __main__.py、filter_pipeline.py | 新 ~80 行 + 上游 ~20-30 行 | 小 |
-| JSON 导出 | report/json_exporter.py | __main__.py、storage 一处、crawler.yml | 新 ~200 行 + 各 1-2 行 | 极小 |
+| JSON 导出 | report/json_exporter.py | __main__.py、storage 一处 | 新 ~200 行 + 各 1-2 行 | 极小 |
 | 调度 | 0 | config.yaml、timeline.yaml（custom 段） | 纯配置 | 低 |
 
 所有新开关默认值不改变上游行为：`roles` 未配置回退 `ai.model`；`source_policy` 未配置=上游默认；`storage.formats.json` 默认 false。
@@ -360,10 +361,10 @@ custom:
 
 ---
 
-## 九、上游机制处理（fork 后必做）
+## 九、上游机制处理（自部署形态）
 
-1. [crawler.yml](file:///workspace/.github/workflows/crawler.yml#L62-L94) 的 7 天试用/签到逻辑：不处理会被 GitHub Actions 自动禁用，需按仓库文档处理（启用持久化存储或注释该段）。
-2. [deploy-editor.yml](file:///workspace/.github/workflows/deploy-editor.yml#L28) 仅官方仓库自动部署编辑器，fork 需手动触发。
+1. **7 天试用/签到逻辑：不影响**。该逻辑 100% 位于 [crawler.yml](file:///workspace/.github/workflows/crawler.yml#L62-L94) workflow 内（`gh api` 查历史 + `gh workflow disable`），Python 程序本体零试用期代码（已 grep 验证）。自部署不跑该 workflow，永远不会被禁用。GitHub 侧直接不启用 Actions（或保持 workflow 原样不管它）。
+2. **deploy-editor.yml：不需要，忽略或删除**，零影响。
 3. `version` 文件不改动（版本检查指向上游，作为"上游有新版"的信号）。
 
 ---
@@ -392,3 +393,4 @@ custom:
 6. AI 分析维持标题级输入，不抓正文。
 7. 早/午/晚三次分析，全程不推送，只看 HTML + JSON。
 8. 热榜/RSS tab 不整合（html.py 冲突风险不值），整合在 APP 层实现（curated 已按标签混排，条目带 source_type）。
+9. **部署在自己的服务器**（cron/systemd 每小时触发，不用 GitHub Actions 定时）。试用/签到逻辑仅存在于 crawler.yml workflow 内，自部署零影响；deploy-editor.yml 不需要，忽略或删除。
