@@ -40,8 +40,8 @@ app:
 # 详细时间线图请查看 config/timeline.yaml
 # ===============================================================
 schedule:
-  enabled: true                         # 是否启用调度系统（定制 G4：三窗口分析模式）
-  preset: "custom"                      # 使用 timeline.yaml 底部 custom 段（早/午/晚三窗口）
+  enabled: false                        # 是否启用调度系统（true=启用, false=关闭，默认关闭）
+  preset: "morning_evening"             # 预设模板名称（见上方说明）
 
 
 # ===============================================================
@@ -147,40 +147,6 @@ rss:
     #   url: "https://example.com/feed.xml"
     #   enabled: false
     #   max_age_days: 0               # 示例：禁用过滤，推送所有文章
-
-
-# ===============================================================
-# 3.4 逐源参与策略（定制功能，默认关闭）
-#
-# 每个信息源可独立控制三项参与行为，未列出的源全部默认参与（上游行为不变）：
-#   display:  展示区位置
-#               main   = 仅主区（默认）
-#               pinned = 仅置顶区（不进主区统计，单独成区）
-#               both   = 主区 + 置顶区
-#               hidden = 全部隐藏（不进主区/置顶区）
-#   filter:   是否参与筛选（AI 筛选候选与关键词筛选，true/false，默认 true）
-#   analysis: 是否参与 AI 分析（true/false，默认 true）
-#
-# 说明：采集永远全量进行，策略只影响筛选/分析/展示阶段；
-#       置顶区数据由静态 JSON 导出（json/ 目录）单独呈现，HTML 报告主区不受影响。
-# ===============================================================
-source_policy:
-  platforms: []
-  # platforms:
-  #   - id: "tieba"            # 与上方 platforms.sources 的 id 对应
-  #     name: "贴吧"
-  #     display: "hidden"      # 不展示
-  #     filter: true           # 仍参与筛选
-  #     analysis: false        # 不参与 AI 分析
-  #   - id: "douyin"
-  #     name: "抖音"
-  #     display: "pinned"      # 只进置顶区
-  rss: []
-  # rss:
-  #   - id: "yahoo-finance"    # 与上方 rss.feeds 的 id 对应
-  #     name: "雅虎财经"
-  #     filter: false          # 不参与筛选
-  #     analysis: false        # 不参与 AI 分析
 
 
 # ===============================================================
@@ -401,8 +367,6 @@ storage:
     txt: false                        # 是否生成 TXT 快照（true=生成, false=不生成）
     html: true                        # 是否生成 HTML 报告（true=生成, false=不生成）
                                       # ⚠️ 邮件推送或者需要看网页版报告必须设为 true
-    # json: false                     # 静态 JSON 导出（定制 G3，APP 数据契约，写入 output/json/，
-                                      # 含 index.json / days.json / days/{date}.json / {date}/{hh-mm}.json）
 
   # 本地存储配置
   local:
@@ -489,51 +453,6 @@ ai:
   #   top_p: 1.0
   #   presence_penalty: 0.0
   #   stop: ["END"]
-
-  # ── 角色化模型档案（定制功能，默认关闭）──
-  # 按环节给不同任务分配不同模型：筛选用便宜快速的，分析用更强的。
-  # 未启用时所有环节都使用上方全局配置（上游行为不变）。
-  # 档案未写的键沿用全局配置；api_key 优先级：档案字面量 > 档案 api_key_env 环境变量 > 全局。
-  #
-  # profiles:
-  #   cheap:
-  #     model: "deepseek/deepseek-flash"    # 筛选/摘要/翻译：便宜快速
-  #     api_key_env: "DEEPSEEK_API_KEY"     # 支持从环境变量取 key
-  #     temperature: 0.7
-  #     max_tokens: 2000
-  #   strong:
-  #     model: "deepseek/deepseek-v4-pro"   # 分析：更强模型、更大输出
-  #     api_key_env: "DEEPSEEK_API_KEY"     # 与 cheap 共用同一 key 亦可
-  #     max_tokens: 8000
-  #   local:                                # 可选：本机 Ollama（enrich 用则零成本）
-  #     model: "ollama_chat/qwen3:8b"
-  #     api_base: "http://localhost:11434"
-  #
-  # roles:
-  #   filter: "cheap"        # AI 筛选
-  #   enrich: "cheap"        # 正文摘要（双层摘要功能，见 docs/CUSTOMIZATION_PLAN.md）
-  #   analysis: "strong"     # AI 分析
-  #   translation: "cheap"   # AI 翻译
-  #   diff: "strong"         # AI 分析趋势对比（G4；profiles 非空时默认绑 strong）
-
-  # ── AI 分析趋势对比（定制 G4，§7.4）──
-  # 每次分析成功后，与当天上一次分析的结论对比，产出结构化差异
-  # （hasChange / changes / summary），随本轮 aiBlocks 写入 JSON 契约
-  # （index.json 的 aiDiff 字段与 days/{date}.json 的 runs[].aiDiff）。
-  # 当天首次分析没有对比对象，自动跳过；对比失败不影响主流程。
-  # ai_diff:
-  #   enabled: true          # 是否启用（默认 true；设 false 完全关闭）
-  #
-  # 双层摘要（定制 G5）：抓取 Top-K 文章全文 → cheap 模型生成短摘要，
-  # 摘要进 AI 筛选/分析行与 JSON 条目级 summary，全文进 days/{date}.json 的 fulltexts。
-  # 生效条件 = enrich.enabled 且 roles.enrich 已绑定档案；两者缺任一则整体关闭（与上游一致）。
-  # 摘要缓存（同 URL 永不重抓）存于 output/article/contents.db，随保留天数剔除。
-  # enrich:
-  #   enabled: false         # 是否启用（默认 false）
-  #   top_k: 12              # 每轮抓取条数上限（筛选后条目按 count 降序、rank 升序取）
-  #   max_chars: 1500        # 送入摘要模型的全文截断长度
-  #   summary_max_chars: 120 # 生成的摘要截断长度
-
 
 
 # ===============================================================
