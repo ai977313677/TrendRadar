@@ -1,6 +1,6 @@
 # TrendRadar 定制化改造技术设计
 
-> 版本：v3.2（2026-12-02）——基于仓库代码逐点核实后的详细设计，含精确锚点、函数签名、伪代码、测试门禁。v3.1 新增设计五（G5 双层摘要）、模型选型（8.4）、峰谷对齐（7.3）、token 估算（8.5）；v3.2 按批注定稿：历史 JSON 天级化（6.1）、摘要+截断全文持久化并进契约（6.2/8.7）。
+> 版本：v3.3（2026-12-02）——基于仓库代码逐点核实后的详细设计，含精确锚点、函数签名、伪代码、测试门禁。v3.1 新增设计五（G5 双层摘要）、模型选型（8.4）、峰谷对齐（7.3）、token 估算（8.5）；v3.2 历史 JSON 天级化、摘要进契约；v3.3 按批注：截断全文不持久化（APP 不消费截断文本）、新增 7.4 AI 分析变更趋势 diff。
 > 范围：TrendRadar 仓库四项改造 + APP（trendradar-mobile-app）协同契约。
 > 原则：最小侵入、默认不改变上游行为、避开上游高频改动文件（html.py / splitter.py / sqlite_mixin.py / analytics.py）、可持续合并上游。
 
@@ -279,11 +279,11 @@ for block in stats:
 |---|---|---|
 | `{data_dir}/index.json` | 每次运行 | 最新快照（APP 实时态；条目含 summary 字段，**不含全文**） |
 | `{data_dir}/json/days.json` | 每次运行覆盖 | 天级索引 `[{date, newsCount, rssCount, aiRuns}]`，APP 历史回看入口 |
-| `{data_dir}/json/days/{YYYY-MM-DD}.json` | 每次运行重写（当天覆盖） | **当天聚合视图**：union 库中当天全部条目 + 当天全部 aiBlocks + 各轮 `{time,total,matched}` 计数曲线 + `fulltexts` 区块 |
+| `{data_dir}/json/days/{YYYY-MM-DD}.json` | 每次运行重写（当天覆盖） | **当天聚合视图**：union 库中当天全部条目 + 当天全部 aiBlocks（含 7.4 diff 区块）+ 各轮 `{time,total,matched}` 计数曲线 |
 
 - 天级语义（按批注定稿）：**小时/半小时级快照取消**（`<date>/<HH-MM>.json` 镜像与 history.json 的 runs 追加均不做）。当天文件 = 当天聚合：条目取库中当天 union（任何时刻上榜过的条目都在，含 firstSeenAt），AI 区保留当天三次分析全部结果；每轮运行从库重聚合后覆盖写，无内存累积
 - 开启开关：`storage.formats.json: true`（默认 false → 不写任何 JSON，上游零感知）。remote backend 开启时三件随 S3 同传（复用 remote.py 上传通道）
-- 体积量级：单天 union 数百条目 + 全天 fulltexts ≈ 300~600KB，可接受；index.json 不带全文（实时态保持轻量）
+- 体积量级：单天 union 数百条目（含 80~120 字摘要）≈ 100~200KB，可接受；index.json 不携带全文（实时态保持轻量）
 
 ### 6.2 契约 v3（与 APP `extractAll()` 的 DATA 产物 1:1）
 
@@ -330,7 +330,7 @@ for block in stats:
 | summary | G5 摘要缓存（article_contents.summary） | 条目直接携带 80~120 字摘要，APP 展示/独立源分析复用可省 token；G5 关闭或未入池为 "" |
 | firstSeenAt / lastSeenAt / appearCount | first_time / last_time / count | 索引与去重 |
 
-**摘要与全文的落点**（按批注定稿）：摘要挂**条目级字段**（上表 summary，index.json 与 days 均携带）；截断全文（1500 字）不进 index.json，落**库列** `article_contents.fulltext` + **days/{date}.json 的 `fulltexts` 区块**（`{url: {fulltext, enrichedAt, model}}`），APP 端独立源分析按 url 直接取用，免二次抓取。
+**摘要的落点**（v3.3 按批注定稿）：摘要挂**条目级字段**（上表 summary，index.json 与 days 均携带）；**截断全文不持久化**（批注：APP 不消费截断文本）——APP 端独立源分析需要全文时自行抓取（可直连 Jina 免费通道）；days/{date}.json 除条目外携带当天全部 aiBlocks（含 7.4 的 diff 区块）。
 
 **四个区的数据来源**（全部取自流水线既有内存对象，json_exporter 不再查库）：
 
@@ -378,7 +378,7 @@ StorageManager：
 ### 6.5 测试
 
 - tests/test_json_exporter.py：构造内存 NewsItem/RSSItem/AIAnalysisResult 假对象 → export → 断言契约字段、null 键齐全、aiBlocks 文本化、summary 字段注入（约 8 例）；
-- tests/test_day_aggregate.py：库中两条不同时刻入榜条目 + 当天 aiBlocks → aggregate_day → 断言 union、计数曲线、fulltexts 区块（约 4 例）；
+- tests/test_day_aggregate.py：库中两条不同时刻入榜条目 + 当天 aiBlocks → aggregate_day → 断言 union、计数曲线、diff 区块透传（约 4 例）；
 - 集成验证：真实跑两轮 → `python -m json.tool output/index.json` 与 `json/days/<today>.json` → 对照 APP extractAll 输出字段逐个核对（九字段+八预留）。
 
 ---
@@ -441,6 +441,18 @@ custom:
 - 约束：早窗 AI 任务在 08:40 前完成（单次分析秒级耗时，风险仅在启动时刻贴 09:00 边缘 + 超时重试跨峰）
 - 若换用非峰谷计费的厂商，此项无感，改 profiles 即可
 
+### 7.4 AI 分析变更趋势（diff，v3.3 批注新增）
+
+**动机**（批注）：一天三次分析各自独立，早/午/晚之间的"结论变化"本身是高价值信息——如 outlook 由乐观转谨慎、某争议升温、新增信号。让 AI 对比相邻两次结果并归因，产出"变更趋势"区块。
+
+- 触发：G4 三窗口每轮 AI 分析完成后，若当天库中已存在上一次分析结果，则做一次 diff 调用；当天第一次无对照、跳过；**跨天对比默认不做**（早晚分析各自独立，数据可比性弱）
+- 输入：上次 + 本次 AIAnalysisResult 文本化（各 ~2.5k tok）+ 对比指令（~0.5k），共 ~5.5k tok/次
+- 输出（结构化）：`{comparedWith, hasChange, changes:[{dimension, before, after, cause, involvedTitles[]}], summary}`，维度对齐 AIAnalysisResult 字段（core_trends / sentiment / signals / rss_insights / search_insights / outlook）
+- prompt 明确约束"无实质变化时输出 hasChange:false"，防止硬凑差异；diff 定位为辅助区块（APP 可折叠卡片，不进主视图）
+- 模型：roles.`ai_diff` 默认绑 strong（归因是分析性任务）；2 次/天 ≈ 13k 等效 tok ≈ ¥0.06/天（见 8.5）
+- 落点：**现算不落新表**（读库中上一次 ai_blocks 反序列化即可），结果作为本次 aiBlocks 的 `diff` 键进 index.json 与 days/{date}.json
+- 降级：diff 调用失败仅少一个区块，不影响本次分析结果；开关 `ai.ai_diff.enabled`（默认 true，关闭即回三次独立分析）
+
 ---
 
 ## 8. 设计五：正文双层摘要（G5）
@@ -466,7 +478,7 @@ AI 筛选（标题级，~30 tok/条，日 ~1200 条新增）
 | 抓取 | `read_article(url)`，DeepSeek Fetch → Jina Reader auto 回退 | 该篇降级为标题级参与分析，主流程不断 |
 | 截断 | 正文取前 1500 字 | — |
 | map 摘要 | cheap/local 模型，固定模板，输出 80~120 字（主体/事件/关键数字/兴趣关联） | 同上降级 |
-| 缓存 | 写 article_summaries 表；命中则跳过抓取与 map | — |
+| 缓存 | 写 article_contents 表；命中则跳过抓取与 map | — |
 | reduce | 分析 prompt 中对应条目由标题级升级为摘要级 | 无感知，AIAnalysisResult 结构不变 |
 
 时序：抓取与摘要跟随三分析窗口执行（三窗口均落 DeepSeek 闲时，见 7.3），不做凌晨独立任务。故障隔离：enrich 层失败不污染分析主流程。
@@ -501,7 +513,8 @@ AI 筛选（标题级，~30 tok/条，日 ~1200 条新增）
 | 筛选 | 1200 条×30 + 6 批×2k prompt + 输出 1200×20×2 | ~100k |
 | map | 17 篇 × (2k 正文 + 0.3k 指令 + 0.2k 输出×2) | ~45k |
 | reduce | 3 次 × (3k prompt + 1k 摘要 + 2.5k 输出×2) | ~30k |
-| **合计** | | **~175k ≈ ¥0.3/天 ≈ 9 元/月** |
+| 分析 diff（7.4） | 2 次 × (2.5k 前次 + 2.5k 本次 + 0.5k 指令 + 0.4k 输出×2) | ~13k |
+| **合计** | | **~188k ≈ ¥0.35/天 ≈ 10 元/月** |
 
 - 关键前提：AI 筛选只处理**新增**（`_collect_pending_news` 去重；批大小 batch_size=200，filter.py L48），非每轮全量重筛
 - 假设参数（日新增 1200 条、批 prompt 2k、Top-12 日新增 17 篇）校准方式：实施后每次调用打一行 `usage.prompt_tokens/completion_tokens` 日志，跑一周换实数
@@ -541,7 +554,7 @@ ai:
 ## 9. APP 协同（摘要，详设计在 APP 仓库执行）
 
 - **两层信息架构**：精选层 = TrendRadar 产出（index.json → APP 看板/热榜 tab）；广度层 = APP 本地 RssDb（信源 tab，与 JSON 解耦）。
-- **APP 端迁移 7 步**：data-client.js（JSON 优先、DOM 兜底）→ DATA 直连（契约 1:1 零映射）→ 历史回看改 `json/days.json` + `json/days/{date}.json` 天级（shell.js:6031 正则同步改）→ generatedAt 直读 → 独立源分析（按 sourceId/sourceType 过滤，可复用 summary 字段与 fulltexts 区块免二次抓取）→ 可选复活搜索 → 稳定后删 DOM 提取器（~400 行）。
+- **APP 端迁移 7 步**：data-client.js（JSON 优先、DOM 兜底）→ DATA 直连（契约 1:1 零映射）→ 历史回看改 `json/days.json` + `json/days/{date}.json` 天级（shell.js:6031 正则同步改）→ generatedAt 直读 → 独立源分析（按 sourceId/sourceType 过滤，条目自带 summary 可先读摘要、需全文再自行抓取）→ 可选复活搜索 → 稳定后删 DOM 提取器（~400 行）。
 - **三 tab 结构**：看板（stats+aiBlocks 洞察卡+news）/ 热榜（hotlist+rss 分类整合+sources 筛选胶囊）/ 信源（本地订阅）。V185 语义口径锁定不得回退。
 - 过渡期 1-2 周：JSON fetch 失败回落 DOM，稳定后退役。
 
@@ -563,8 +576,8 @@ ai:
 | 1 | G1 模型档案 | loader `_resolve_ai_config` + 3 构造点 + doctor 扩展 + test_ai_profiles.py | unittest 全绿；`--doctor` 输出各档案 ✓；日志确认 filter/analysis 各走各 model |
 | 2 | G2 source_policy | source_policy.py + context 接线 + filter_pipeline/`__main__` 钩子 + test_source_policy.py | unittest 全绿；手动场景：pinned+filter:false 源 → 独立展示有、筛选无、分析无；**确认关键词筛选路径同样被过滤** |
 | 3 | G3 JSON 导出（天级历史） | json_exporter.py + StorageManager.save_json_report/aggregate_day + `__main__` 接线 + test_json_exporter/test_day_aggregate | unittest 全绿；真实跑两轮 json.tool 校验 index.json 与 days/{date}.json（union 生效、二次运行覆盖写）+ 与 APP extractAll 字段 1:1 核对（九+八字段） |
-| 4 | G4 调度 | config.yaml + timeline.yaml custom 段 | `--show-schedule` 三 period 命中；连跑日志确认每天恰 3 次分析、0 推送 |
-| 5 | G5 双层摘要 | ai/content_enricher.py + article_contents 表（summary+fulltext）+ `__main__` 接线 + roles.enrich + test_content_enricher.py | unittest 全绿；真实跑一轮：日志可见 Fetch/Jina 通道选择、二次运行命中缓存不重抓、断网降级标题级；summary 出现在 index.json 条目、fulltext 落库并入 days 文件；usage 日志输出 tokens |
+| 4 | G4 调度 + 7.4 分析 diff | config.yaml + timeline.yaml custom 段 + `__main__` 分析点改造 + diff 环节 | `--show-schedule` 三 period 命中；连跑日志确认每天恰 3 次分析、0 推送；当日第二次起 aiBlocks 带 diff 区块 |
+| 5 | G5 双层摘要 | ai/content_enricher.py + article_contents 表（summary）+ `__main__` 接线 + roles.enrich + test_content_enricher.py | unittest 全绿；真实跑一轮：日志可见 Fetch/Jina 通道选择、二次运行命中缓存不重抓、断网降级标题级；summary 出现在 index.json 条目并落库；usage 日志输出 tokens |
 | 6 | 文档与配置注释 | config.yaml 新键中文注释、README 补一节 | 评审 |
 
 每步一个 commit（`custom: G1 ...`），可独立 revert。
@@ -584,4 +597,4 @@ ai:
 
 ## 13. 决策记录（含历史确认项）
 
-1. source_policy 集中式（按源 id 索引）；2. display 四值 main/pinned/both/hidden 全保留；3. filter:false 源深度分析交 APP；4. ai.profiles + ai.roles 结构；5. 独立源分析在 APP 端；6. 分析维持标题级输入；7. 早/午/晚三次分析、全程不推送；8. 热榜/RSS tab 不整合（html.py 风险不值）；9. 自部署（cron/systemd，不用 GitHub Actions，试用逻辑无影响）；10. JSON 为 APP 唯一数据契约，DOM 过渡后退役，历史镜像 json/<date>/<hh-mm>.json + history.json；11. 契约 v3 1:1 对齐 APP DATA 模型（camelCase、九+七字段），组名稳定唯一；12. 两层信息架构（精选层/广度层），RSS 订阅本地化，仓库 JSON 保留 rss 区块；13. V185 口径锁定；14. APP 收敛三 tab（AI tab 并入看板），契约不感知 tab；15. AIClient 零改动，角色解析在构造调用方完成；16. doctor 仅配置校验（修正），可选 --ping-ai 发最小请求。17. G5 双层摘要：筛选维持标题级，Top-12 池正文→map 摘要（缓存）→reduce 读摘要，抓取/摘要与分析故障互相隔离。18. 抓取复用 mcp_server/tools/article_reader.py 模块（MCP 服务不运行、不部署），链路 DeepSeek Fetch→Jina→标题级降级；不用 DeepSeek Search（URL 已知，无搜索需求）。19. 模型选型（2026-12 实价）：cheap=deepseek-flash、strong=deepseek-v4-pro、local=ollama qwen3:8b 可选；RSS 筛选附 summary 为零成本增强，边界样本二审不默认开。20. 调度窗口定稿 08:00-09:00 / 12:00-14:00 / 20:00-21:00，全落 DeepSeek 闲时（工作日高峰仅 9-12/14-18）享半价；早窗 AI 任务 08:40 前完成防跨峰。21. token 估算口径：等效输入 tok（输出×2 折算），筛选 ~100k + map ~45k + reduce ~30k ≈ ¥0.3/天 ≈ 9 元/月；实施后以 litellm usage 日志校准。22. 摘要缓存表 article_contents（url 主键，同 URL 永不重抓）；G5 默认 enabled:false 保持上游行为。23. 历史 JSON 天级化（批注）：取消半小时镜像与 history.json runs 追加，改为 days.json 索引 + days/{date}.json 当天聚合（union 当天条目 + 当天全部 aiBlocks + 计数曲线），APP 历史回看走天级。24. 摘要与全文持久化（批注）：summary 进条目级契约字段（index.json + days 均携带），截断全文（1500 字）落库列 fulltext + days 的 fulltexts 区块；index.json 不带全文。
+1. source_policy 集中式（按源 id 索引）；2. display 四值 main/pinned/both/hidden 全保留；3. filter:false 源深度分析交 APP；4. ai.profiles + ai.roles 结构；5. 独立源分析在 APP 端；6. 分析维持标题级输入；7. 早/午/晚三次分析、全程不推送；8. 热榜/RSS tab 不整合（html.py 风险不值）；9. 自部署（cron/systemd，不用 GitHub Actions，试用逻辑无影响）；10. JSON 为 APP 唯一数据契约，DOM 过渡后退役，历史镜像 json/<date>/<hh-mm>.json + history.json；11. 契约 v3 1:1 对齐 APP DATA 模型（camelCase、九+七字段），组名稳定唯一；12. 两层信息架构（精选层/广度层），RSS 订阅本地化，仓库 JSON 保留 rss 区块；13. V185 口径锁定；14. APP 收敛三 tab（AI tab 并入看板），契约不感知 tab；15. AIClient 零改动，角色解析在构造调用方完成；16. doctor 仅配置校验（修正），可选 --ping-ai 发最小请求。17. G5 双层摘要：筛选维持标题级，Top-12 池正文→map 摘要（缓存）→reduce 读摘要，抓取/摘要与分析故障互相隔离。18. 抓取复用 mcp_server/tools/article_reader.py 模块（MCP 服务不运行、不部署），链路 DeepSeek Fetch→Jina→标题级降级；不用 DeepSeek Search（URL 已知，无搜索需求）。19. 模型选型（2026-12 实价）：cheap=deepseek-flash、strong=deepseek-v4-pro、local=ollama qwen3:8b 可选；RSS 筛选附 summary 为零成本增强，边界样本二审不默认开。20. 调度窗口定稿 08:00-09:00 / 12:00-14:00 / 20:00-21:00，全落 DeepSeek 闲时（工作日高峰仅 9-12/14-18）享半价；早窗 AI 任务 08:40 前完成防跨峰。21. token 估算口径：等效输入 tok（输出×2 折算），筛选 ~100k + map ~45k + reduce ~30k ≈ ¥0.3/天 ≈ 9 元/月；实施后以 litellm usage 日志校准。22. 摘要缓存表 article_contents（url 主键，同 URL 永不重抓）；G5 默认 enabled:false 保持上游行为。23. 历史 JSON 天级化（批注）：取消半小时镜像与 history.json runs 追加，改为 days.json 索引 + days/{date}.json 当天聚合（union 当天条目 + 当天全部 aiBlocks + 计数曲线），APP 历史回看走天级。24. 截断全文不持久化（v3.3 批注）：APP 不消费截断文本——summary 进条目级契约字段（index.json + days 均携带），全文不落库、不进 JSON，独立源分析需全文时 APP 端自行抓取。25. AI 分析变更趋势 diff（v3.3 批注新增，7.4）：同天内相邻两次分析对比归因（roles.ai_diff 默认 strong），现算不落新表、作为 aiBlocks.diff 进 JSON；hasChange:false 防硬凑；跨天对比默认不做；失败不影响主分析。
