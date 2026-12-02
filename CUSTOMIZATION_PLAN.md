@@ -62,7 +62,7 @@ APP = Capacitor 7 壳，远程加载 TrendRadar 站点（xhs.miaokit.tech），�
 TrendRadar 服务端                    APP
 ──────────────                     ────────────────────────────
 每次运行 ──┬─ index.html    →      浏览器用户（APP 不再消费）
-           ├─ index.json    →      APP 4 个 tab（替代 DOM 抓取）
+           ├─ index.json    →      APP 看板/热榜 tab（替代 DOM 抓取）
            ├─ json/history.json →  APP 历史清单（替代目录页正则）
            ├─ json/<日期>/<时分>.json → APP 历史回看快照
            └─ html/...      →      保持不动
@@ -294,5 +294,6 @@ custom:
 9. 部署在自己的服务器（cron/systemd 每小时触发，不用 GitHub Actions 定时）；试用逻辑与 deploy-editor 均无影响。
 10. JSON 是 APP 唯一数据契约，DOM 抓取过渡后退役；历史镜像 json/<date>/<hh-mm>.json + history.json 清单。
 11. 契约 v3：顶层 1:1 对齐 APP extractAll 的 DATA 模型（camelCase，组={name,count,items[]}，条目九字段+七预留字段），APP 端零映射零视图改动；组名稳定唯一（APP 用 sources[].name 做持久化 key）。
-12. 两层信息架构：精选层 = TrendRadar 产出（热榜+RSS 为原料，筛选+分析后经 index.json 进 APP 四个 tab）；广度层 = APP 本地 RssDb 订阅（用户自选、原样拉取、信源 tab 承载）。两层独立、数据不混、无需同步；RSS 订阅已本地化（RssDb，R3-R6 与 index.json 解耦），仓库 JSON 保留 rss 区块仅供筛选/分析/洞察。未来可选联动：精选层条目带 sourceId，可做"一键订阅此源"跳转本地 RssDb（一期不做）。
+12. 两层信息架构：精选层 = TrendRadar 产出（热榜+RSS 为原料，筛选+分析后经 index.json 进 APP 看板/热榜 tab）；广度层 = APP 本地 RssDb 订阅（用户自选、原样拉取、信源 tab 承载）。两层独立、数据不混、无需同步；RSS 订阅已本地化（RssDb，R3-R6 与 index.json 解耦），仓库 JSON 保留 rss 区块仅供筛选/分析/洞察。未来可选联动：精选层条目带 sourceId，可做"一键订阅此源"跳转本地 RssDb（一期不做）。
 13. V185 语义口径锁定：分类整合=热榜+RSS 改名合并，绝不合池重分组；信源"全部"删除不迁移。
+14. APP 收敛为三 tab：看板（stats + aiBlocks 今日洞察卡片 + 新上榜）/ 热榜（分类整合 + 信源筛选，V185 形态）/ 信源（本地 RssDb 管理）。AI tab 撤销、内容并入看板——纯 APP 侧视图调整，JSON 契约不感知 tab 结构。
