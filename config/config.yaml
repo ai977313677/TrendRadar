@@ -454,6 +454,31 @@ ai:
   #   presence_penalty: 0.0
   #   stop: ["END"]
 
+  # ── 角色化模型档案（定制功能，默认关闭）──
+  # 按环节给不同任务分配不同模型：筛选用便宜快速的，分析用更强的。
+  # 未启用时所有环节都使用上方全局配置（上游行为不变）。
+  # 档案未写的键沿用全局配置；api_key 优先级：档案字面量 > 档案 api_key_env 环境变量 > 全局。
+  #
+  # profiles:
+  #   cheap:
+  #     model: "deepseek/deepseek-flash"    # 筛选/摘要/翻译：便宜快速
+  #     api_key_env: "DEEPSEEK_API_KEY"     # 支持从环境变量取 key
+  #     temperature: 0.7
+  #     max_tokens: 2000
+  #   strong:
+  #     model: "deepseek/deepseek-v4-pro"   # 分析：更强模型、更大输出
+  #     api_key_env: "DEEPSEEK_API_KEY"     # 与 cheap 共用同一 key 亦可
+  #     max_tokens: 8000
+  #   local:                                # 可选：本机 Ollama（enrich 用则零成本）
+  #     model: "ollama_chat/qwen3:8b"
+  #     api_base: "http://localhost:11434"
+  #
+  # roles:
+  #   filter: "cheap"        # AI 筛选
+  #   enrich: "cheap"        # 正文摘要（双层摘要功能，见 docs/CUSTOMIZATION_PLAN.md）
+  #   analysis: "strong"     # AI 分析
+  #   translation: "cheap"   # AI 翻译
+
 
 # ===============================================================
 # 9. AI 分析功能（模型配置见上方 ai 段）

@@ -145,6 +145,8 @@ def _check_with_config(results: List[Tuple[str, str, str]], config: Dict) -> Non
     if ai_enabled:
         try:
             from trendradar.ai.client import AIClient
+            from trendradar.core.loader import _resolve_ai_config
+
             valid, message = AIClient(config.get("AI", {})).validate_config()
             if valid:
                 _record_result(results, "pass", "AI配置", f"模型: {config.get('AI', {}).get('MODEL', '')}")
@@ -155,6 +157,32 @@ def _check_with_config(results: List[Tuple[str, str, str]], config: Dict) -> Non
                     _record_result(results, "warn", "AI配置", f"{message}（AI 筛选将回退关键词模式）")
         except Exception as e:
             _record_result(results, "fail", "AI配置", f"校验异常: {e}")
+
+        # 5.1) 角色化模型档案逐档案校验（定制 G1）
+        ai_cfg = config.get("AI", {})
+        roles = ai_cfg.get("_ROLES") or {}
+        profiles = ai_cfg.get("_PROFILES") or {}
+        seen_profiles = set()
+        for role_name, profile_name in roles.items():
+            if not profile_name or profile_name in seen_profiles:
+                continue
+            if profile_name not in profiles:
+                _record_result(
+                    results, "fail", "AI配置",
+                    f"角色 {role_name} 绑定的档案 '{profile_name}' 不存在",
+                )
+                continue
+            seen_profiles.add(profile_name)
+            try:
+                resolved = _resolve_ai_config(ai_cfg, role_name)
+                valid, message = AIClient(resolved).validate_config()
+                model = resolved.get("MODEL", "")
+                if valid:
+                    _record_result(results, "pass", "AI配置", f"档案 {profile_name}({model}) 校验通过")
+                else:
+                    _record_result(results, "warn", "AI配置", f"档案 {profile_name}({model}): {message}")
+            except Exception as e:
+                _record_result(results, "fail", "AI配置", f"档案 {profile_name} 校验异常: {e}")
     else:
         _record_result(results, "warn", "AI配置", "未启用 AI 功能，跳过校验")
 

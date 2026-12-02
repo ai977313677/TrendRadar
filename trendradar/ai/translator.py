@@ -11,6 +11,7 @@ from typing import Any, Dict, List
 
 from trendradar.ai.client import AIClient
 from trendradar.ai.prompt_loader import load_prompt_template
+from trendradar.core.loader import AI_ROLE_TRANSLATION, _resolve_ai_config
 
 
 @dataclass
@@ -45,6 +46,7 @@ class AITranslator:
             translation_config: AI 翻译配置 (AI_TRANSLATION)
             ai_config: AI 模型配置（LiteLLM 格式）
         """
+        ai_config = _resolve_ai_config(ai_config, AI_ROLE_TRANSLATION)
         self.translation_config = translation_config
         self.ai_config = ai_config
 

@@ -15,6 +15,7 @@ from typing import Dict, List, Optional, Tuple
 from trendradar.context import AppContext
 from trendradar import __version__
 from trendradar.core import load_config
+from trendradar.core.loader import AI_ROLE_ANALYSIS, _resolve_ai_config
 from trendradar.core.analyzer import convert_keyword_stats_to_platform_stats
 from trendradar.crawler import DataFetcher
 from trendradar.storage import convert_crawl_results_to_news_data
@@ -341,7 +342,7 @@ class NewsAnalyzer:
 
         print("[AI] 正在进行 AI 分析...")
         try:
-            ai_config = self.ctx.config.get("AI", {})
+            ai_config = _resolve_ai_config(self.ctx.config.get("AI", {}), AI_ROLE_ANALYSIS)
             debug_mode = self.ctx.config.get("DEBUG", False)
             analyzer = AIAnalyzer(ai_config, analysis_config, self.ctx.get_time, debug=debug_mode)
 

@@ -9,6 +9,7 @@ AI 筛选流水线
 from typing import Any, Callable, Dict, List, Optional
 
 from trendradar.ai.filter import AIFilter, AIFilterResult
+from trendradar.core.loader import AI_ROLE_FILTER, _resolve_ai_config
 from trendradar.utils.time import (
     DEFAULT_TIMEZONE,
     convert_time_for_display,
@@ -74,7 +75,12 @@ class AIFilterPipeline:
         """
         filter_config = self._filter_config
 
-        ai_filter = AIFilter(self._ai_config, filter_config, self.get_time, self._debug)
+        ai_filter = AIFilter(
+            _resolve_ai_config(self._ai_config, AI_ROLE_FILTER),
+            filter_config,
+            self.get_time,
+            self._debug,
+        )
 
         configured_interests = interests_file or filter_config.get("INTERESTS_FILE")
         effective_interests_file = configured_interests or "ai_interests.txt"

@@ -367,6 +367,25 @@ def _load_display_config(config_data: Dict) -> Dict:
     }
 
 
+# AI 角色常量（定制 G1：角色化模型档案）
+AI_ROLE_FILTER = "filter"
+AI_ROLE_ENRICH = "enrich"
+AI_ROLE_ANALYSIS = "analysis"
+AI_ROLE_TRANSLATION = "translation"
+
+# 档案可覆盖的全局键白名单（api_key 单独处理，见 _resolve_ai_config）
+_PROFILE_OVERRIDE_KEYS = (
+    "model",
+    "api_base",
+    "temperature",
+    "max_tokens",
+    "timeout",
+    "num_retries",
+    "fallback_models",
+    "extra_params",
+)
+
+
 def _load_ai_config(config_data: Dict) -> Dict:
     """加载 AI 模型配置（LiteLLM 格式）"""
     ai_config = config_data.get("ai", {})
@@ -388,7 +407,57 @@ def _load_ai_config(config_data: Dict) -> Dict:
         "NUM_RETRIES": ai_config.get("num_retries", 2),
         "FALLBACK_MODELS": ai_config.get("fallback_models", []),
         "EXTRA_PARAMS": ai_config.get("extra_params", {}),
+
+        # 角色化模型档案（定制 G1）：下划线旁路键，AIClient 不读取
+        "_PROFILES": ai_config.get("profiles", {}) or {},
+        "_ROLES": ai_config.get("roles", {}) or {},
     }
+
+
+def _resolve_ai_config(ai_config: Dict, role: Optional[str] = None) -> Dict:
+    """按角色解析出一份大写键 AI 配置（AIClient 可直接消费）。
+
+    规则：
+    1. role 为空、roles 未绑定该角色、或 profiles 缺该档案时，
+       返回全局兜底配置（与上游行为一致）；
+       仅在角色显式绑定但档案缺失时警告一次。
+    2. 合并顺序：全局 ai 段 → 档案覆盖（白名单键）；api_key 优先级：
+       档案 api_key 字面量 > 档案 api_key_env 环境变量 > 全局值。
+    3. 输出保持大写键形状：MODEL/API_KEY/API_BASE/TIMEOUT/TEMPERATURE/
+       MAX_TOKENS/NUM_RETRIES/FALLBACK_MODELS/EXTRA_PARAMS。
+    """
+    base = {k: v for k, v in (ai_config or {}).items() if not k.startswith("_")}
+
+    if not role:
+        return base
+
+    roles = (ai_config or {}).get("_ROLES") or {}
+    profiles = (ai_config or {}).get("_PROFILES") or {}
+
+    profile_name = roles.get(role)
+    if not profile_name:
+        return base
+
+    profile = profiles.get(profile_name)
+    if not isinstance(profile, dict) or not profile:
+        print(f"[AI] 配置警告: 角色 {role} 绑定的模型档案 '{profile_name}' 不存在，回退全局配置")
+        return base
+
+    resolved = dict(base)
+    for key in _PROFILE_OVERRIDE_KEYS:
+        if key in profile:
+            resolved[key.upper()] = profile[key]
+
+    # api_key 优先级：档案字面量 > 档案 env > 全局（base 中已含全局字面量/env 结果）
+    if profile.get("api_key"):
+        resolved["API_KEY"] = profile["api_key"]
+    else:
+        key_env_name = str(profile.get("api_key_env", "")).strip()
+        env_key = os.environ.get(key_env_name, "").strip() if key_env_name else ""
+        if env_key:
+            resolved["API_KEY"] = env_key
+
+    return resolved
 
 
 def _load_ai_analysis_config(config_data: Dict) -> Dict:
