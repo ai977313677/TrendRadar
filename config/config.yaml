@@ -585,6 +585,10 @@ ai_translation:
     web_search: false               # 翻译联网搜索标题与摘要（true=翻译, false=不翻译，搜外文资料时可开启）
     standalone: true                # 翻译独立展示区标题（true=翻译, false=不翻译）
 
+  # 按源翻译白名单（定制）：只翻译列出的源（feed/platform 的 id 或名称），其余保持原文。
+  # 留空/省略 = 按上方 scope 全翻（上游行为）。示例：只翻 Hacker News
+  # translate_sources: ["hacker-news"]
+
 
 # ===============================================================
 # 11. 高级设置（一般无需修改）

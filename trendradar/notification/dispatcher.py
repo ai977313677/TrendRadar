@@ -70,6 +70,35 @@ class NotificationDispatcher:
         self.max_accounts = config.get("MAX_ACCOUNTS_PER_CHANNEL", 3)
         self.translator = translator
 
+    def _translation_source_filter(self) -> Optional[set]:
+        """构建按源翻译白名单（定制）。
+
+        返回允许翻译的源标识集合（同时含 id 与名称）；返回 None 表示不限制（全翻）。
+        配置：ai_translation.translate_sources: ["hacker-news", "知乎", ...]
+        """
+        trans_config = self.config.get("AI_TRANSLATION", {}) or {}
+        raw = trans_config.get("TRANSLATE_SOURCES") or []
+        wanted = {str(x).strip() for x in raw if str(x).strip()}
+        if not wanted:
+            return None
+
+        allowed = set(wanted)
+        # 热榜平台：id ↔ 名称互认
+        for p in self.config.get("PLATFORMS", []) or []:
+            pid = str(p.get("id", ""))
+            pname = str(p.get("name", ""))
+            if pid in wanted or pname in wanted:
+                allowed.add(pid)
+                allowed.add(pname)
+        # RSS 源：id ↔ 名称互认
+        for f in (self.config.get("RSS", {}) or {}).get("FEEDS", []) or []:
+            fid = str(f.get("id", ""))
+            fname = str(f.get("name", ""))
+            if fid in wanted or fname in wanted:
+                allowed.add(fid)
+                allowed.add(fname)
+        return allowed
+
     def translate_content(
         self,
         report_data: Dict,
@@ -104,6 +133,14 @@ class NotificationDispatcher:
         scope = self.translator.scope
         display_regions = display_regions or {}
 
+        # 按源翻译白名单（定制）：None=不限制；否则只翻 id/名称命中集合的源
+        allowed_sources = self._translation_source_filter()
+
+        def _source_ok(name: str = "", source_id: str = "") -> bool:
+            if allowed_sources is None:
+                return True
+            return (name or "") in allowed_sources or (source_id or "") in allowed_sources
+
         # 深拷贝避免修改原始数据
         report_data = copy.deepcopy(report_data)
         rss_items = copy.deepcopy(rss_items) if rss_items else None
@@ -118,11 +155,15 @@ class NotificationDispatcher:
         if scope.get("HOTLIST", True) and display_regions.get("HOTLIST", True):
             for stat_idx, stat in enumerate(report_data.get("stats", [])):
                 for title_idx, title_data in enumerate(stat.get("titles", [])):
+                    if not _source_ok(title_data.get("source_name", "")):
+                        continue
                     titles_to_translate.append(title_data.get("title", ""))
                     title_locations.append(("stats", stat_idx, title_idx))
 
             # 2. 新增热点标题
             for source_idx, source in enumerate(report_data.get("new_titles", [])):
+                if not _source_ok(source.get("source_name", ""), source.get("source_id", "")):
+                    continue
                 for title_idx, title_data in enumerate(source.get("titles", [])):
                     titles_to_translate.append(title_data.get("title", ""))
                     title_locations.append(("new_titles", source_idx, title_idx))
@@ -131,6 +172,8 @@ class NotificationDispatcher:
         if not skip_rss and rss_items and scope.get("RSS", True) and display_regions.get("RSS", True):
             for stat_idx, stat in enumerate(rss_items):
                 for title_idx, title_data in enumerate(stat.get("titles", [])):
+                    if not _source_ok(title_data.get("source_name", "")):
+                        continue
                     titles_to_translate.append(title_data.get("title", ""))
                     title_locations.append(("rss_items", stat_idx, title_idx))
 
@@ -138,6 +181,8 @@ class NotificationDispatcher:
         if not skip_rss and rss_new_items and scope.get("RSS", True) and display_regions.get("RSS", True) and display_regions.get("NEW_ITEMS", True):
             for stat_idx, stat in enumerate(rss_new_items):
                 for title_idx, title_data in enumerate(stat.get("titles", [])):
+                    if not _source_ok(title_data.get("source_name", "")):
+                        continue
                     titles_to_translate.append(title_data.get("title", ""))
                     title_locations.append(("rss_new_items", stat_idx, title_idx))
 
@@ -145,12 +190,16 @@ class NotificationDispatcher:
         # 统一由 skip_standalone 控制；standalone RSS 是独立数据集，不应被 skip_rss 跳过
         if not skip_standalone and standalone_data and scope.get("STANDALONE", True) and display_regions.get("STANDALONE", False):
             for plat_idx, platform in enumerate(standalone_data.get("platforms", [])):
+                if not _source_ok(platform.get("name", ""), platform.get("id", "")):
+                    continue
                 for item_idx, item in enumerate(platform.get("items", [])):
                     titles_to_translate.append(item.get("title", ""))
                     title_locations.append(("standalone_platforms", plat_idx, item_idx))
 
             # 6. 独立展示区 - RSS 源
             for feed_idx, feed in enumerate(standalone_data.get("rss_feeds", [])):
+                if not _source_ok(feed.get("name", ""), feed.get("id", "")):
+                    continue
                 for item_idx, item in enumerate(feed.get("items", [])):
                     titles_to_translate.append(item.get("title", ""))
                     title_locations.append(("standalone_rss", feed_idx, item_idx))

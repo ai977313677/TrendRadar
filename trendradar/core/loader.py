@@ -524,6 +524,12 @@ def _load_ai_translation_config(config_data: Dict) -> Dict:
         "PROMPT_FILE": trans_config.get("prompt_file", "ai_translation_prompt.txt"),
         "BATCH_SIZE": trans_config.get("batch_size", 100),
         "BATCH_INTERVAL": trans_config.get("batch_interval", 2),
+        # 按源翻译白名单（定制）：填写 feed/platform 的 id 或名称；空=按 scope 全翻
+        "TRANSLATE_SOURCES": [
+            str(x).strip()
+            for x in (trans_config.get("translate_sources") or [])
+            if str(x).strip()
+        ],
         "SCOPE": {
             "HOTLIST": scope.get("hotlist", True),
             "RSS": scope.get("rss", True),
