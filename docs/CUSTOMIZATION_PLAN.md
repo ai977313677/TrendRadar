@@ -563,7 +563,7 @@ ai:
 ## 10. 兼容性与上游合并策略
 
 1. **默认零行为变化**：`ai.profiles/roles` 缺省、`source_policy` 缺省、`storage.formats.json=false` 时，运行路径与上游一致（source_policy.is_configured() 短路全部钩子）；
-2. 分支模型：`master` 只镜像上游（`--ff-only`），定制全部在 `custom`；`git config rerere.enabled true`；同步后必跑 `git diff upstream/master -- config/` + unittest + `--doctor`；
+2. 分支模型（三层，2026-12-02 定稿）：`master` 只镜像上游（fork 定期 Sync fork，本地 `--ff-only`），定制全部在 `custom`（代码 + 功能级配置：新键结构/注释示例/默认关闭）；服务端从 `custom` 切出私有 `deploy` 分支——**只在服务端存在、只改部署态配置（启用开关/真实 feeds/个性化）、不改代码**；更新流程 = `custom` 合入 `deploy`（merge 保留 deploy 配置层）→ 重启服务。冲突规避约定：`custom` 上的配置改动限于功能结构与示例，部署态改动全部落 `deploy`；同段冲突时键结构取 `custom`、启用值取 `deploy`。`git config rerere.enabled true`；同步后必跑 `git diff upstream/master -- config/` + unittest + `--doctor`；deploy 分支无远端备份，服务端需自行定期备份 `config/`（含未提交变更风险自负）；
 3. 不碰 html.py / splitter.py / sqlite_mixin.py / analytics.py；`version` 文件不改（新版本提示保留）；
 4. 配置冲突（上游也常改 config.yaml）：手解时保两段语义即可，本设计新增键均为**独立新增段/键**，无键值覆盖。
 
