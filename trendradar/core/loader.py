@@ -372,6 +372,7 @@ AI_ROLE_FILTER = "filter"
 AI_ROLE_ENRICH = "enrich"
 AI_ROLE_ANALYSIS = "analysis"
 AI_ROLE_TRANSLATION = "translation"
+AI_ROLE_DIFF = "diff"
 
 # 档案可覆盖的全局键白名单（api_key 单独处理，见 _resolve_ai_config）
 _PROFILE_OVERRIDE_KEYS = (
@@ -392,6 +393,15 @@ def _load_ai_config(config_data: Dict) -> Dict:
 
     timeout_env = _get_env_int_or_none("AI_TIMEOUT")
 
+    # 角色化档案（定制 G1）：profiles 非空时，diff 角色默认绑 strong（定制 G4）
+    roles = dict(ai_config.get("roles", {}) or {})
+    if ai_config.get("profiles"):
+        roles.setdefault(AI_ROLE_DIFF, "strong")
+
+    # AI 分析趋势对比开关（定制 G4，§7.4）
+    ai_diff = ai_config.get("ai_diff", {}) or {}
+    ai_diff_env = _get_env_bool("AI_DIFF_ENABLED")
+
     return {
         # LiteLLM 核心配置
         "MODEL": _get_env_str("AI_MODEL") or ai_config.get("model", ""),
@@ -410,7 +420,10 @@ def _load_ai_config(config_data: Dict) -> Dict:
 
         # 角色化模型档案（定制 G1）：下划线旁路键，AIClient 不读取
         "_PROFILES": ai_config.get("profiles", {}) or {},
-        "_ROLES": ai_config.get("roles", {}) or {},
+        "_ROLES": roles,
+
+        # AI 分析趋势对比开关（定制 G4）：analysis 成功后与当天上一次结果对比
+        "AI_DIFF_ENABLED": ai_diff_env if ai_diff_env is not None else ai_diff.get("enabled", True),
     }
 
 

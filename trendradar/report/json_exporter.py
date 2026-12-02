@@ -130,6 +130,7 @@ class JsonExporter:
         rss_groups: Optional[List[Dict]] = None,
         standalone_data: Optional[Dict] = None,
         ai_result: Any = None,
+        ai_diff: Optional[Dict[str, Any]] = None,
         counts: Optional[Dict[str, int]] = None,
         name_to_id: Optional[Dict[str, str]] = None,
         rss_name_to_id: Optional[Dict[str, str]] = None,
@@ -142,7 +143,7 @@ class JsonExporter:
 
             index = self._build_index(
                 now, report_mode, new_titles, hotlist_groups, rss_groups,
-                standalone_data, ai_result, counts, name_to_id, rss_name_to_id,
+                standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
             )
             self._put(INDEX_FILENAME, index)
 
@@ -150,7 +151,7 @@ class JsonExporter:
             snapshot_key = f"{now.strftime('%Y-%m-%d')}/{now.strftime('%H-%M')}.json"
             self._put(snapshot_key, index)
 
-            day = self._build_day(now, ai_result, counts)
+            day = self._build_day(now, ai_result, ai_diff, counts)
             self._put(f"days/{now.strftime('%Y-%m-%d')}.json", day)
             self._update_days_index(now, day)
             return INDEX_FILENAME
@@ -163,7 +164,7 @@ class JsonExporter:
     # ------------------------------------------------------------------
     def _build_index(
         self, now, report_mode, new_titles, hotlist_groups, rss_groups,
-        standalone_data, ai_result, counts, name_to_id, rss_name_to_id,
+        standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
     ) -> Dict[str, Any]:
         ai_blocks = _ai_blocks(ai_result)
         return {
@@ -183,6 +184,7 @@ class JsonExporter:
             ],
             "sources": self._sources(standalone_data),
             "aiBlocks": ai_blocks,
+            "aiDiff": ai_diff,
             "counts": self._counts_payload(counts),
         }
 
@@ -270,7 +272,7 @@ class JsonExporter:
     # ------------------------------------------------------------------
     # 天级聚合
     # ------------------------------------------------------------------
-    def _build_day(self, now, ai_result: Any, counts: Dict[str, int]) -> Dict[str, Any]:
+    def _build_day(self, now, ai_result: Any, ai_diff: Optional[Dict[str, Any]], counts: Dict[str, int]) -> Dict[str, Any]:
         date = now.strftime("%Y-%m-%d")
 
         # 当天库内全量条目（union）
@@ -322,6 +324,7 @@ class JsonExporter:
             "time": run_time,
             "counts": self._counts_payload(counts),
             "aiBlocks": _ai_blocks(ai_result),
+            "aiDiff": ai_diff,
         })
         runs.sort(key=lambda r: r.get("time", ""))
 

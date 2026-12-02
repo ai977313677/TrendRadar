@@ -7,6 +7,7 @@ TrendRadar 主程序
 """
 
 import argparse
+import json
 import os
 import webbrowser
 from pathlib import Path
@@ -308,6 +309,41 @@ class NewsAnalyzer:
                 import traceback
                 traceback.print_exc()
             return [], None
+
+    def _run_ai_diff(self, ai_result) -> Optional[Dict]:
+        """AI 分析趋势对比（定制 G4，§7.4）
+
+        读取当天天级 JSON 文件中上一次分析的 aiBlocks，与本次结果对比。
+        任何失败都不影响主流程（返回 None，静默跳过）。
+        """
+        try:
+            from trendradar.ai.diff import find_prev_ai_blocks, run_ai_diff
+            from trendradar.core.loader import _resolve_ai_config, AI_ROLE_DIFF
+
+            ai_config = self.ctx.config.get("AI", {})
+            diff_config = _resolve_ai_config(ai_config, AI_ROLE_DIFF)
+
+            date = self.ctx.format_date()
+            content = self.ctx.get_storage_manager().load_json_report(f"days/{date}.json")
+            if not content:
+                print("[AI 趋势对比] 当天还没有分析记录，跳过（首次分析不产生 diff）")
+                return None
+
+            day = json.loads(content)
+            prev = find_prev_ai_blocks(day.get("runs") or [])
+            if not prev:
+                print("[AI 趋势对比] 当天暂无带分析结果的轮次，跳过")
+                return None
+
+            diff = run_ai_diff(diff_config, prev["aiBlocks"], ai_result)
+            diff["comparedWith"] = prev.get("time", "")
+            if diff.get("success"):
+                print(f"[AI 趋势对比] 完成（对比 {prev.get('time', '')} 轮次，hasChange={diff.get('hasChange')}）")
+            return diff
+
+        except Exception as e:
+            print(f"[AI 趋势对比] 失败，跳过: {e}")
+            return None
 
     def _apply_analysis_policy(self, ai_stats, ai_rss_stats, id_to_name):
         """逐源参与策略（定制 G2）：剔除 analysis=false 的源，返回 (stats, rss_stats)"""
@@ -766,6 +802,7 @@ class NewsAnalyzer:
 
         # AI 分析（如果启用，用于 HTML 报告；支持纯 RSS/纯联网搜索模式）
         ai_result = None
+        ai_diff = None
         ai_config = self.ctx.config.get("AI_ANALYSIS", {})
         has_ai_input = bool(
             stats
@@ -783,6 +820,15 @@ class NewsAnalyzer:
                 standalone_data=standalone_data,
                 search_items=search_items,
             )
+
+            # AI 分析趋势对比（定制 G4，§7.4）：与当天上一次分析结果对比
+            # 开关与角色档案都在 ai 段（config["AI"]），不在 ai_analysis 段
+            if (
+                ai_result is not None
+                and getattr(ai_result, "success", False)
+                and self.ctx.config.get("AI", {}).get("AI_DIFF_ENABLED", True)
+            ):
+                ai_diff = self._run_ai_diff(ai_result)
 
         # 翻译 RSS、独立展示区与联网搜索内容（如果启用）— 在 HTML 生成前执行，确保网页版也能展示翻译内容
         trans_config = self.ctx.config.get("AI_TRANSLATION", {})
@@ -882,6 +928,7 @@ class NewsAnalyzer:
                 },
                 name_to_id=json_name_to_id,
                 rss_name_to_id=json_feed_name_to_id,
+                ai_diff=ai_diff,
             )
 
         return stats, html_file, ai_result, rss_items, standalone_data, rss_new_items, search_items, search_new_items

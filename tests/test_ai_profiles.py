@@ -64,8 +64,39 @@ class ResolveAIConfigTests(unittest.TestCase):
         }
         ai_config = _load_ai_config(config_data)
         self.assertEqual(ai_config["_PROFILES"], PROFILES)
-        self.assertEqual(ai_config["_ROLES"], {"filter": "cheap", "analysis": "strong"})
+        # 定制 G4：profiles 非空时 diff 角色默认绑 strong
+        self.assertEqual(
+            ai_config["_ROLES"],
+            {"filter": "cheap", "analysis": "strong", "diff": "strong"},
+        )
         self.assertEqual(ai_config["MODEL"], "global/model")
+
+    def test_load_ai_config_diff_role_default(self):
+        """定制 G4：diff 角色默认绑 strong；无 profiles 时不注入"""
+        # profiles 非空 + 用户显式配置 diff → 尊重用户配置
+        ai_config = _load_ai_config({
+            "ai": {"profiles": PROFILES, "roles": {"diff": "cheap"}}
+        })
+        self.assertEqual(ai_config["_ROLES"], {"diff": "cheap"})
+
+        # profiles 非空 + 未配置 diff → 默认 strong
+        ai_config = _load_ai_config({"ai": {"profiles": PROFILES}})
+        self.assertEqual(ai_config["_ROLES"], {"diff": "strong"})
+
+        # 无 profiles → 不注入默认绑定（diff 走全局兜底）
+        ai_config = _load_ai_config({"ai": {}})
+        self.assertEqual(ai_config["_ROLES"], {})
+
+    def test_load_ai_config_diff_enabled_flag(self):
+        """定制 G4：ai.ai_diff.enabled 默认 True，可被配置与环境变量覆盖"""
+        ai_config = _load_ai_config({"ai": {}})
+        self.assertTrue(ai_config["AI_DIFF_ENABLED"])
+
+        ai_config = _load_ai_config({"ai": {"ai_diff": {"enabled": False}}})
+        self.assertFalse(ai_config["AI_DIFF_ENABLED"])
+
+        ai_config = _load_ai_config({"ai": {"ai_diff": {"enabled": True}}})
+        self.assertTrue(ai_config["AI_DIFF_ENABLED"])
 
     def test_no_role_returns_global_fallback(self):
         ai_config = make_ai_config(_PROFILES=PROFILES)
