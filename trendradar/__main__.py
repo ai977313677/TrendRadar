@@ -309,6 +309,36 @@ class NewsAnalyzer:
                 traceback.print_exc()
             return [], None
 
+    def _apply_analysis_policy(self, ai_stats, ai_rss_stats, id_to_name):
+        """逐源参与策略（定制 G2）：剔除 analysis=false 的源，返回 (stats, rss_stats)"""
+        policy = self.ctx.source_policy
+        if not policy.is_configured():
+            return ai_stats, ai_rss_stats
+
+        if ai_stats:
+            name_to_id = {}
+            for sid, name in (id_to_name or {}).items():
+                name_to_id.setdefault(name, sid)
+            for block in ai_stats:
+                block["titles"] = [
+                    t for t in block.get("titles", [])
+                    if policy.in_analysis("platform", name_to_id.get(t.get("source_name", ""), ""))
+                ]
+            ai_stats = [b for b in ai_stats if b.get("titles")]
+
+        if ai_rss_stats:
+            feed_name_to_id = {}
+            for feed in self.ctx.rss_feeds:
+                feed_name_to_id.setdefault(feed.get("name", ""), feed.get("id", ""))
+            for block in ai_rss_stats:
+                block["titles"] = [
+                    t for t in block.get("titles", [])
+                    if policy.in_analysis("rss", feed_name_to_id.get(t.get("source_name", ""), ""))
+                ]
+            ai_rss_stats = [b for b in ai_rss_stats if b.get("titles")]
+
+        return ai_stats, ai_rss_stats
+
     def _run_ai_analysis(
         self,
         stats: List[Dict],
@@ -404,6 +434,11 @@ class NewsAnalyzer:
             ai_search_stats = search_items if ai_mode == mode else None
             if ai_mode != mode and (rss_items or standalone_data or search_items):
                 print(f"[AI] 独立分析模式（{ai_mode}）：RSS/独立展示区/联网搜索与推送模式（{mode}）不同源，本次分析仅聚焦热榜")
+
+            # 逐源参与策略（定制 G2）：analysis=false 的源不进 AI 分析输入
+            ai_stats, ai_rss_stats = self._apply_analysis_policy(
+                ai_stats, ai_rss_stats, ai_id_to_name
+            )
 
             result = analyzer.analyze(
                 stats=ai_stats,
@@ -1202,6 +1237,14 @@ class NewsAnalyzer:
         # 统计本模式的新鲜度过滤后条目数，不依赖展示开关或关键词匹配结果
         self._rss_total_count = len(raw_rss_items or [])
 
+        # 逐源参与策略（定制 G2）：hidden 源不进独立展示区与统计
+        if raw_rss_items and self.ctx.source_policy.is_configured():
+            raw_rss_items = [
+                item for item in raw_rss_items
+                if self.ctx.source_policy.in_main("rss", item.get("feed_id", ""))
+            ]
+            self._rss_total_count = len(raw_rss_items)
+
         # 如果 RSS 展示未启用，跳过关键词分析，只返回原始条目用于独立展示区
         if not rss_display_enabled:
             return None, None, raw_rss_items, rss_new_urls
@@ -1211,6 +1254,13 @@ class NewsAnalyzer:
         new_items_list = None
         if new_items_dict:
             new_items_list = self._convert_rss_items_to_list(new_items_dict, rss_data.id_to_name)
+            # 逐源参与策略（定制 G2）：与热榜关键词路径同规则（filter 且主区参与）
+            if new_items_list and self.ctx.source_policy.is_configured():
+                new_items_list = [
+                    item for item in new_items_list
+                    if self.ctx.source_policy.in_filter("rss", item.get("feed_id", ""))
+                    and self.ctx.source_policy.in_main("rss", item.get("feed_id", ""))
+                ]
             if new_items_list:
                 print(f"[RSS] 检测到 {len(new_items_list)} 条新增")
                 # 收集原始新增 URLs（未经关键词过滤，用于 AI 模式 is_new 检测）

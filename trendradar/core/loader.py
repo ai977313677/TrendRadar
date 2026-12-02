@@ -519,6 +519,40 @@ def _load_ai_filter_config(config_data: Dict) -> Dict:
     }
 
 
+def _load_source_policy_config(config_data: Dict) -> Dict:
+    """加载逐源参与策略（定制 G2）
+
+    归一化为 {"platforms": [{id, name, display, filter, analysis}], "rss": [...]}，
+    由 core/source_policy.SourcePolicy 消费；未配置返回空 dict（行为同上游）。
+    """
+    policy_config = config_data.get("source_policy") or {}
+    result: Dict = {}
+    for key in ("platforms", "rss"):
+        entries = policy_config.get(key) or []
+        normalized = []
+        seen_ids = set()
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("id"):
+                continue
+            source_id = str(entry["id"])
+            if source_id in seen_ids:
+                print(f"[source_policy] 配置警告: {key} 中源 '{source_id}' 重复定义，仅保留第一条")
+                continue
+            seen_ids.add(source_id)
+            normalized.append(
+                {
+                    "id": source_id,
+                    "name": str(entry.get("name", "")),
+                    "display": str(entry.get("display", "main")).strip().lower(),
+                    "filter": entry.get("filter", True),
+                    "analysis": entry.get("analysis", True),
+                }
+            )
+        if normalized:
+            result[key] = normalized
+    return result
+
+
 def _load_filter_config(config_data: Dict) -> Dict:
     """加载筛选策略配置"""
     filter_cfg = config_data.get("filter", {})
@@ -784,6 +818,9 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
 
     # 筛选策略配置
     config["FILTER"] = _load_filter_config(config_data)
+
+    # 逐源参与策略（定制 G2）
+    config["SOURCE_POLICY"] = _load_source_policy_config(config_data)
 
     # 推送内容显示配置
     config["DISPLAY"] = _load_display_config(config_data)

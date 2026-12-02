@@ -41,6 +41,7 @@ from trendradar.notification import (
 from trendradar.ai import AITranslator
 from trendradar.ai.filter import AIFilterResult
 from trendradar.ai.filter_pipeline import AIFilterPipeline, _TagExtractionError
+from trendradar.core.source_policy import SourcePolicy
 from trendradar.storage import get_storage_manager
 
 
@@ -76,6 +77,7 @@ class AppContext:
         self.config = config
         self._storage_manager = None
         self._scheduler = None
+        self.source_policy = SourcePolicy.from_config(config.get("SOURCE_POLICY", {}))
 
     # === 配置访问 ===
 
@@ -275,6 +277,14 @@ class AppContext:
         quiet: bool = False,
     ) -> Tuple[List[Dict], int]:
         """统计词频"""
+        # 逐源参与策略（定制 G2）：关键词路径不经 AI 筛选管线，在数据入口统一过滤
+        if self.source_policy.is_configured():
+            results = {
+                source_id: titles
+                for source_id, titles in (results or {}).items()
+                if self.source_policy.in_filter("platform", source_id)
+                and self.source_policy.in_main("platform", source_id)
+            }
         return count_word_frequency(
             results=results,
             word_groups=word_groups,

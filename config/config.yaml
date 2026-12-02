@@ -150,6 +150,40 @@ rss:
 
 
 # ===============================================================
+# 3.4 逐源参与策略（定制功能，默认关闭）
+#
+# 每个信息源可独立控制三项参与行为，未列出的源全部默认参与（上游行为不变）：
+#   display:  展示区位置
+#               main   = 仅主区（默认）
+#               pinned = 仅置顶区（不进主区统计，单独成区）
+#               both   = 主区 + 置顶区
+#               hidden = 全部隐藏（不进主区/置顶区）
+#   filter:   是否参与筛选（AI 筛选候选与关键词筛选，true/false，默认 true）
+#   analysis: 是否参与 AI 分析（true/false，默认 true）
+#
+# 说明：采集永远全量进行，策略只影响筛选/分析/展示阶段；
+#       置顶区数据由静态 JSON 导出（json/ 目录）单独呈现，HTML 报告主区不受影响。
+# ===============================================================
+source_policy:
+  platforms: []
+  # platforms:
+  #   - id: "tieba"            # 与上方 platforms.sources 的 id 对应
+  #     name: "贴吧"
+  #     display: "hidden"      # 不展示
+  #     filter: true           # 仍参与筛选
+  #     analysis: false        # 不参与 AI 分析
+  #   - id: "douyin"
+  #     name: "抖音"
+  #     display: "pinned"      # 只进置顶区
+  rss: []
+  # rss:
+  #   - id: "yahoo-finance"    # 与上方 rss.feeds 的 id 对应
+  #     name: "雅虎财经"
+  #     filter: false          # 不参与筛选
+  #     analysis: false        # 不参与 AI 分析
+
+
+# ===============================================================
 # 3.5 数据源 - 联网搜索（按你写的搜索词主动搜全网）
 #
 # 与热榜、RSS 各自独立存储和展示：

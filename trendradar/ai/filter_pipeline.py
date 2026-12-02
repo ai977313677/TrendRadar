@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from trendradar.ai.filter import AIFilter, AIFilterResult
 from trendradar.core.loader import AI_ROLE_FILTER, _resolve_ai_config
+from trendradar.core.source_policy import SourcePolicy
 from trendradar.utils.time import (
     DEFAULT_TIMEZONE,
     convert_time_for_display,
@@ -47,6 +48,9 @@ class AIFilterPipeline:
         self._priority_sort_enabled = config.get("FILTER", {}).get("PRIORITY_SORT_ENABLED", False)
         self._rank_threshold = config.get("RANK_THRESHOLD", 50)
         self._max_news = config.get("MAX_NEWS_PER_KEYWORD", 0)
+
+        # 逐源参与策略（定制 G2）
+        self._source_policy = SourcePolicy.from_config(config.get("SOURCE_POLICY", {}))
 
         self._feed_max_age_map = self._build_feed_max_age_map()
 
@@ -282,7 +286,12 @@ class AIFilterPipeline:
     def _collect_pending_news(self, effective_interests_file: str):
         all_news = self.storage.get_all_news_ids()
         analyzed_hotlist = self.storage.get_analyzed_news_ids("hotlist", interests_file=effective_interests_file)
-        pending_news = [n for n in all_news if n["id"] not in analyzed_hotlist]
+        # 逐源参与策略（定制 G2）：filter=false 的源不进 AI 筛选候选（不写已分析标记）
+        pending_news = [
+            n for n in all_news
+            if n["id"] not in analyzed_hotlist
+            and self._source_policy.in_filter("platform", n.get("source_id", ""))
+        ]
 
         pending_rss = []
         freshness_filtered_rss = 0
@@ -304,7 +313,12 @@ class AIFilterPipeline:
                 fresh_rss.append(n)
 
             analyzed_rss = self.storage.get_analyzed_news_ids("rss", interests_file=effective_interests_file)
-            pending_rss = [n for n in fresh_rss if n["id"] not in analyzed_rss]
+            # 逐源参与策略（定制 G2）：filter=false 的订阅源不进 AI 筛选候选（不写已分析标记）
+            pending_rss = [
+                n for n in fresh_rss
+                if n["id"] not in analyzed_rss
+                and self._source_policy.in_filter("rss", n.get("source_id", ""))
+            ]
 
         return pending_news, pending_rss, all_news, analyzed_hotlist, all_rss, analyzed_rss, freshness_filtered_rss
 
@@ -517,6 +531,11 @@ class AIFilterPipeline:
 
             for item in items:
                 source_type = item.get("source_type", "hotlist")
+
+                # 逐源参与策略（定制 G2）：hidden/pinned 的源不进主区统计
+                policy_kind = "rss" if source_type == "rss" else "platform"
+                if not self._source_policy.in_main(policy_kind, item.get("source_id", "")):
+                    continue
 
                 if mode == "current" and latest_time and source_type == "hotlist":
                     if item.get("last_time", "") != latest_time:
