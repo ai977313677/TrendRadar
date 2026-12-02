@@ -1,6 +1,6 @@
 # TrendRadar 定制化改造技术设计
 
-> 版本：v3.0（2026-12-02）——基于仓库代码逐点核实后的详细设计，含精确锚点、函数签名、伪代码、测试门禁。
+> 版本：v3.1（2026-12-02）——基于仓库代码逐点核实后的详细设计，含精确锚点、函数签名、伪代码、测试门禁。v3.1 新增：设计五（G5 正文双层摘要）、模型选型（8.4）、峰谷调度对齐（7.3）、token 估算公式（8.5）。
 > 范围：TrendRadar 仓库四项改造 + APP（trendradar-mobile-app）协同契约。
 > 原则：最小侵入、默认不改变上游行为、避开上游高频改动文件（html.py / splitter.py / sqlite_mixin.py / analytics.py）、可持续合并上游。
 
@@ -108,25 +108,25 @@ ai:
   model: "deepseek/deepseek-v4-flash"
   api_key: ""                      # 字面量或留空走 env
   api_base: ""
-  # ── 新增：档案池 ──
+  # ── 新增：档案池（选型依据见 8.4 节，2026-12 实价）──
   profiles:
     cheap:
-      model: "deepseek/deepseek-v4-flash"
-      api_key_env: "DEEPSEEK_API_KEY"   # 支持从环境变量取 key
+      model: "deepseek/deepseek-flash"    # 闲时 ~¥1/M，前缀缓存命中 ¥0.04 级
+      api_key_env: "DEEPSEEK_API_KEY"     # 支持从环境变量取 key
       temperature: 0.7
       max_tokens: 2000
     strong:
-      model: "openai/gpt-4o"
-      api_key_env: "OPENAI_API_KEY"
-      api_base: "https://api.openai.com/v1"
+      model: "deepseek/deepseek-v4-pro"   # 闲时 ~¥4.75/M，1024k 上下文
+      api_key_env: "DEEPSEEK_API_KEY"     # 与 cheap 共用同一 key 亦可
       max_tokens: 8000
-    local:
-      model: "ollama/qwen2.5:14b"
+    local:                                 # 可选：本机 ollama，enrich 用则零成本
+      model: "ollama_chat/qwen3:8b"
       api_base: "http://localhost:11434"
   # ── 新增：角色绑定 ──
   roles:
     filter: "cheap"        # AI 筛选
-    analysis: "strong"     # AI 分析
+    enrich: "cheap"        # G5 正文摘要 map（可换 local 零成本）
+    analysis: "strong"     # AI 分析（reduce）
     translation: "cheap"   # AI 翻译
 ```
 
@@ -150,7 +150,7 @@ def _resolve_ai_config(ai_config: dict, role: str | None) -> dict:
 实现要点：
 - `_load_ai_config`（loader.py L370-391）改造为内部先读 `PROFILES = ai_config.get("profiles", {})`、`ROLES = ai_config.get("roles", {})` 存进返回 dict 的旁路键 `_PROFILES/_ROLES`（下划线开头，AIClient 不读，无侵入）；
 - 各构造点调用 `_resolve_ai_config(config["AI"], role)` 后再传给 AIClient——**AIClient 零改动**；
-- 三个角色常量集中在 loader：`AI_ROLE_FILTER/AI_ROLE_ANALYSIS/AI_ROLE_TRANSLATION`。
+- 四个角色常量集中在 loader：`AI_ROLE_FILTER/AI_ROLE_ENRICH/AI_ROLE_ANALYSIS/AI_ROLE_TRANSLATION`（enrich 为 G5 摘要角色，见第 8 章）。
 
 ### 4.3 三处构造点改法（各 1-3 行）
 
@@ -399,13 +399,13 @@ custom:
     report_mode: "current"
     once: { analyze: false, push: false }
   periods:
-    morning: { name: "早间分析", start: "07:00", end: "09:00",
+    morning: { name: "早间分析", start: "08:00", end: "09:00",
                analyze: true, ai_mode: "current", report_mode: "current",
                once: { analyze: true, push: false } }
     noon:    { name: "午间分析", start: "12:00", end: "14:00",
                analyze: true, ai_mode: "current", report_mode: "current",
                once: { analyze: true, push: false } }
-    evening: { name: "晚间汇总", start: "18:00", end: "21:00",
+    evening: { name: "晚间汇总", start: "20:00", end: "21:00",
                analyze: true, ai_mode: "daily",  report_mode: "daily",
                once: { analyze: true, push: false } }
   day_plans:
@@ -419,16 +419,117 @@ custom:
 | 触发 | 窗口 | collect | 筛选 | 分析 | 分析模型 | 输出 |
 |---|---|---|---|---|---|---|
 | cron 每小时 | 窗口外 | ✔ | ✔（cheap） | ✘ | — | HTML + JSON |
-| 07:xx 首次命中 morning | 窗口内 once.analyze | ✔ | ✔ | ✔（一次） | strong | HTML + JSON（含 aiBlocks） |
-| 08:xx 再次 | once 去重已记录 | ✔ | ✔ | ✘ | — | HTML + JSON |
+| 08:xx 首次命中 morning | 窗口内 once.analyze | ✔ | ✔ | ✔（一次） | strong | HTML + JSON（含 aiBlocks） |
+| 08:xx 再次运行 | once 去重已记录 | ✔ | ✔ | ✘ | — | HTML + JSON |
 | 同理 noon / evening | | | | | | evening 用 daily 模式 |
 
 依据：`_run_ai_analysis` L329 `schedule.analyze` 拦截 + L333-340 once 去重（storage `has_period_executed`）——机制上游已备齐，本设计只是喂配置。
 部署：服务器 crontab `0 * * * *  cd /path && uv run python -m trendradar`（或 systemd timer）。
 
+### 7.3 峰谷对齐（DeepSeek 峰谷定价，2026-08-17 起生效）
+
+- 官方规则：**工作日（周一至五，非节假日）9:00–12:00、14:00–18:00 为高峰**；其余时间（含周末全天）为闲时，价格减半
+- 三窗口对照：早 08:00–09:00 ✓ 闲时｜午 12:00–14:00 ✓（正是两高峰段间隙）｜晚 20:00–21:00 ✓ ——**全链路 AI（筛选/摘要/分析）按闲时半价计费**，无需凌晨独立任务，摘要在窗口内随采集顺带完成
+- 约束：早窗 AI 任务在 08:40 前完成（单次分析秒级耗时，风险仅在启动时刻贴 09:00 边缘 + 超时重试跨峰）
+- 若换用非峰谷计费的厂商，此项无感，改 profiles 即可
+
 ---
 
-## 8. APP 协同（摘要，详设计在 APP 仓库执行）
+## 8. 设计五：正文双层摘要（G5）
+
+### 8.1 问题与方案
+
+现状：筛选（filter.py L343 `"{id}. [{source}] {title}"`）与分析（analyzer.py）均为标题级输入，不读文章。方案为 **map-reduce 双层摘要**——正文只在漏斗末端进入一次，分析读摘要：
+
+```
+AI 筛选（标题级，~30 tok/条，日 ~1200 条新增）
+   ↓ 通过筛选、进入 Top-12 池（摘要缓存，同 URL 不重复）
+① enrich：read_article 抓正文 → 截断 1500 字 → cheap/local 出 80~120 字结构化摘要
+   ↓
+② analysis：reduce 读全部摘要跨篇分析（不再碰正文、不再抓网页）
+```
+
+筛选环节故意不读正文：a) 1200 条 × 2k tok ≈ 2.4M tok/天，成本爆炸；b) 筛选要回答的只是"分类 + 值不值得进池"，热榜位次本身已是强信号。读正文提升的是**分析深度**，放在漏斗末端只花 12~20 篇/天的钱。
+
+### 8.2 处理链与降级
+
+| 步 | 动作 | 失败行为 |
+|---|---|---|
+| 抓取 | `read_article(url)`，DeepSeek Fetch → Jina Reader auto 回退 | 该篇降级为标题级参与分析，主流程不断 |
+| 截断 | 正文取前 1500 字 | — |
+| map 摘要 | cheap/local 模型，固定模板，输出 80~120 字（主体/事件/关键数字/兴趣关联） | 同上降级 |
+| 缓存 | 写 article_summaries 表；命中则跳过抓取与 map | — |
+| reduce | 分析 prompt 中对应条目由标题级升级为摘要级 | 无感知，AIAnalysisResult 结构不变 |
+
+时序：抓取与摘要跟随三分析窗口执行（三窗口均落 DeepSeek 闲时，见 7.3），不做凌晨独立任务。故障隔离：enrich 层失败不污染分析主流程。
+
+### 8.3 抓取通道与风控
+
+| 通道 | 端点 | 谁去抓目标网页 | 说明 |
+|---|---|---|---|
+| DeepSeek Fetch（首选） | `{api_base}/v1/tools/fetch` | DeepSeek 机房 | key 与 chat 共用 |
+| Jina Reader（回退） | `r.jina.ai/{url}` | Jina 机房 | 免费，article_reader 已内置 5 秒/篇节流、批量≤5 |
+
+- **不用** DeepSeek Search（`/v1/tools/search`）：URL 在筛选阶段已由热榜/RSS 数据自带，只有"读"没有"找"
+- 复用方式：`from mcp_server.tools.article_reader import read_article`——**模块级 import；MCP 服务（server.py/FastMCP）不运行、不部署**
+- 风控评估：个人服务器 IP 不接触目标站点（第三方代抓）；日抓取量仅 12~20 篇 + 5 秒节流，远低于 Jina 免费档 100 RPM；强反爬站点（公众号等）拿不到正文走降级。主程序数据面（newsnow 聚合 API、RSS feed）均为协议内行为
+
+### 8.4 模型选型（2026-12 实价，DeepSeek 闲时=高峰一半）
+
+| 角色 | 档案 | 模型 | 输入价/百万 tok（闲时） |
+|---|---|---|---|
+| filter / enrich / translation | cheap | `deepseek/deepseek-flash` | ~¥1（前缀缓存命中 ¥0.04 级） |
+| enrich（可选零成本） | local | `ollama_chat/qwen3:8b` | 0 |
+| analysis | strong | `deepseek/deepseek-v4-pro` | ~¥4.75（高峰 ~¥9.5） |
+
+- 筛选 prompt 前缀固定（指令+兴趣+few-shot）→ 吃 DeepSeek 前缀缓存红利，实际成本远低于标价
+- LiteLLM 未收录新模型名时：`openai/<model>` + `api_base` 指向 OpenAI 兼容端点绕过（官方/火山方舟/硅基流动均可，config 已支持 api_base）
+- 价格以官方定价页实时为准；`--ping-ai` 逐档案验证连通
+
+### 8.5 token 估算公式（等效输入 tok，输出 ×2 折算）
+
+| 环节 | 算式 | 日等效 |
+|---|---|---|
+| 筛选 | 1200 条×30 + 6 批×2k prompt + 输出 1200×20×2 | ~100k |
+| map | 17 篇 × (2k 正文 + 0.3k 指令 + 0.2k 输出×2) | ~45k |
+| reduce | 3 次 × (3k prompt + 1k 摘要 + 2.5k 输出×2) | ~30k |
+| **合计** | | **~175k ≈ ¥0.3/天 ≈ 9 元/月** |
+
+- 关键前提：AI 筛选只处理**新增**（`_collect_pending_news` 去重；批大小 batch_size=200，filter.py L48），非每轮全量重筛
+- 假设参数（日新增 1200 条、批 prompt 2k、Top-12 日新增 17 篇）校准方式：实施后每次调用打一行 `usage.prompt_tokens/completion_tokens` 日志，跑一周换实数
+- 敏感性：全部假设 ×2 → ~18 元/月，结论（个位数到十几元/月）不变
+
+### 8.6 配置增量
+
+```yaml
+ai:
+  roles:
+    enrich: "cheap"          # G5 摘要角色；roles 缺省或本行缺省 → G5 整体关闭（上游行为）
+  enrich:                    # G5 开关段
+    enabled: false           # 默认关；实施步骤 5 完成后按需开
+    top_k: 12                # 参与摘要的每日文章池上限
+    max_chars: 1500          # 正文截断
+    summary_max_chars: 120   # 摘要长度上限
+```
+
+### 8.7 新模块与缓存表
+
+- `ai/content_enricher.py`（~150 行）：构造时 `_resolve_ai_config(ai_config, "enrich")`（同 4.3 模式，AIClient 零改动）；输入筛选后条目，输出 `{url: summary}` 映射
+- 缓存表 `article_summaries`（storage 层 SQLite）：`url TEXT PRIMARY KEY, title, summary, enriched_at, model`——同 URL 永不重抓；保留天数随 STORAGE_RETENTION_DAYS
+- 接线：`filter_pipeline` 筛选完成后、`_run_ai_analysis` 构造 analyzer 前，取当日进池且无缓存的 URL 逐篇 enrich（节流沿用 article_reader）
+
+### 8.8 筛选质量增强（零抓取成本）
+
+- RSS 条目筛选输入附加 `summary`（RSSItem 自带源站 feed 摘要，截断 200 字）——filter.py L343 的输入构造对 rss 条目追加该字段
+- 边界样本二审（弱命中补抓正文再判一次）：**不默认开**，先跑通主漏斗看筛选准确率再评估
+
+### 8.9 测试门禁
+
+`tests/test_content_enricher.py`：缓存命中不重抓 / 降级链（Fetch 假失败→Jina→None→标题级）/ 截断 / prompt 组装 / enrich 关闭时零 AI 调用。契约不变：AIAnalysisResult 结构不动，仅 reduce 输入源升级。
+
+---
+
+## 9. APP 协同（摘要，详设计在 APP 仓库执行）
 
 - **两层信息架构**：精选层 = TrendRadar 产出（index.json → APP 看板/热榜 tab）；广度层 = APP 本地 RssDb（信源 tab，与 JSON 解耦）。
 - **APP 端迁移 7 步**：data-client.js（JSON 优先、DOM 兜底）→ DATA 直连（契约 1:1 零映射）→ 历史回看改 `.json` 路径（shell.js:6031 正则同步改）→ generatedAt 直读 → 独立源分析（按 sourceId/sourceType 过滤）→ 可选复活搜索 → 稳定后删 DOM 提取器（~400 行）。
@@ -437,7 +538,7 @@ custom:
 
 ---
 
-## 9. 兼容性与上游合并策略
+## 10. 兼容性与上游合并策略
 
 1. **默认零行为变化**：`ai.profiles/roles` 缺省、`source_policy` 缺省、`storage.formats.json=false` 时，运行路径与上游一致（source_policy.is_configured() 短路全部钩子）；
 2. 分支模型：`master` 只镜像上游（`--ff-only`），定制全部在 `custom`；`git config rerere.enabled true`；同步后必跑 `git diff upstream/master -- config/` + unittest + `--doctor`；
@@ -446,7 +547,7 @@ custom:
 
 ---
 
-## 10. 实施计划（每步带验证门禁）
+## 11. 实施计划（每步带验证门禁）
 
 | 步 | 内容 | 产出 | 验证门禁 |
 |---|---|---|---|
@@ -454,11 +555,12 @@ custom:
 | 2 | G2 source_policy | source_policy.py + context 接线 + filter_pipeline/`__main__` 钩子 + test_source_policy.py | unittest 全绿；手动场景：pinned+filter:false 源 → 独立展示有、筛选无、分析无；**确认关键词筛选路径同样被过滤** |
 | 3 | G3 JSON 导出 | json_exporter.py + StorageManager.save_json_report + `__main__` 接线 + test_json_exporter.py | unittest 全绿；真实跑一轮 json.tool 校验 + 与 APP extractAll 字段 1:1 核对 |
 | 4 | G4 调度 | config.yaml + timeline.yaml custom 段 | `--show-schedule` 三 period 命中；连跑日志确认每天恰 3 次分析、0 推送 |
-| 5 | 文档与配置注释 | config.yaml 新键中文注释、README 补一节 | 评审 |
+| 5 | G5 双层摘要 | ai/content_enricher.py + article_summaries 表 + `__main__` 接线 + roles.enrich + test_content_enricher.py | unittest 全绿；真实跑一轮：日志可见 Fetch/Jina 通道选择、二次运行命中缓存不重抓、断网降级标题级；usage 日志输出 tokens |
+| 6 | 文档与配置注释 | config.yaml 新键中文注释、README 补一节 | 评审 |
 
 每步一个 commit（`custom: G1 ...`），可独立 revert。
 
-## 11. 风险清单
+## 12. 风险清单
 
 | 风险 | 缓解 |
 |---|---|
@@ -467,7 +569,10 @@ custom:
 | history.json 并发写 | 单进程串行（cron 触发），文档注明勿并行实例 |
 | AI 筛选/分析提示词随上游演进 | 本设计不改 prompt，模型替换不影响上游语义 |
 | 档案 key 泄漏 | api_key 优先 env（api_key_env），文档建议不用字面量 |
+| G5 抓不到正文（强反爬站点、Fetch/Jina 双挂） | 降级标题级参与分析，主流程不断；摘要缓存避免重试风暴 |
+| G5 成本失控（正文超长/进池文章爆量） | top_k=12 + 截断 1500 字硬上限 + usage 日汇总日志，超阈值 warning 不熔断 |
+| 新模型名 LiteLLM 未收录 | `openai/<model>` + api_base 指向兼容端点绕过；`--ping-ai` 验证 |
 
-## 12. 决策记录（含历史确认项）
+## 13. 决策记录（含历史确认项）
 
-1. source_policy 集中式（按源 id 索引）；2. display 四值 main/pinned/both/hidden 全保留；3. filter:false 源深度分析交 APP；4. ai.profiles + ai.roles 结构；5. 独立源分析在 APP 端；6. 分析维持标题级输入；7. 早/午/晚三次分析、全程不推送；8. 热榜/RSS tab 不整合（html.py 风险不值）；9. 自部署（cron/systemd，不用 GitHub Actions，试用逻辑无影响）；10. JSON 为 APP 唯一数据契约，DOM 过渡后退役，历史镜像 json/<date>/<hh-mm>.json + history.json；11. 契约 v3 1:1 对齐 APP DATA 模型（camelCase、九+七字段），组名稳定唯一；12. 两层信息架构（精选层/广度层），RSS 订阅本地化，仓库 JSON 保留 rss 区块；13. V185 口径锁定；14. APP 收敛三 tab（AI tab 并入看板），契约不感知 tab；15. AIClient 零改动，角色解析在构造调用方完成；16. doctor 仅配置校验（修正），可选 --ping-ai 发最小请求。
+1. source_policy 集中式（按源 id 索引）；2. display 四值 main/pinned/both/hidden 全保留；3. filter:false 源深度分析交 APP；4. ai.profiles + ai.roles 结构；5. 独立源分析在 APP 端；6. 分析维持标题级输入；7. 早/午/晚三次分析、全程不推送；8. 热榜/RSS tab 不整合（html.py 风险不值）；9. 自部署（cron/systemd，不用 GitHub Actions，试用逻辑无影响）；10. JSON 为 APP 唯一数据契约，DOM 过渡后退役，历史镜像 json/<date>/<hh-mm>.json + history.json；11. 契约 v3 1:1 对齐 APP DATA 模型（camelCase、九+七字段），组名稳定唯一；12. 两层信息架构（精选层/广度层），RSS 订阅本地化，仓库 JSON 保留 rss 区块；13. V185 口径锁定；14. APP 收敛三 tab（AI tab 并入看板），契约不感知 tab；15. AIClient 零改动，角色解析在构造调用方完成；16. doctor 仅配置校验（修正），可选 --ping-ai 发最小请求。17. G5 双层摘要：筛选维持标题级，Top-12 池正文→map 摘要（缓存）→reduce 读摘要，抓取/摘要与分析故障互相隔离。18. 抓取复用 mcp_server/tools/article_reader.py 模块（MCP 服务不运行、不部署），链路 DeepSeek Fetch→Jina→标题级降级；不用 DeepSeek Search（URL 已知，无搜索需求）。19. 模型选型（2026-12 实价）：cheap=deepseek-flash、strong=deepseek-v4-pro、local=ollama qwen3:8b 可选；RSS 筛选附 summary 为零成本增强，边界样本二审不默认开。20. 调度窗口定稿 08:00-09:00 / 12:00-14:00 / 20:00-21:00，全落 DeepSeek 闲时（工作日高峰仅 9-12/14-18）享半价；早窗 AI 任务 08:40 前完成防跨峰。21. token 估算口径：等效输入 tok（输出×2 折算），筛选 ~100k + map ~45k + reduce ~30k ≈ ¥0.3/天 ≈ 9 元/月；实施后以 litellm usage 日志校准。22. 摘要缓存表 article_summaries（url 主键，同 URL 永不重抓）；G5 默认 enabled:false 保持上游行为。
