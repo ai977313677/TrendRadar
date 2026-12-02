@@ -401,6 +401,8 @@ storage:
     txt: false                        # 是否生成 TXT 快照（true=生成, false=不生成）
     html: true                        # 是否生成 HTML 报告（true=生成, false=不生成）
                                       # ⚠️ 邮件推送或者需要看网页版报告必须设为 true
+    # json: false                     # 静态 JSON 导出（定制 G3，APP 数据契约，写入 output/json/，
+                                      # 含 index.json / days.json / days/{date}.json / {date}/{hh-mm}.json）
 
   # 本地存储配置
   local:

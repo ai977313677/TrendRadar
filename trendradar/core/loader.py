@@ -586,6 +586,7 @@ def _load_storage_config(config_data: Dict) -> Dict:
 
     txt_enabled_env = _get_env_bool("STORAGE_TXT_ENABLED")
     html_enabled_env = _get_env_bool("STORAGE_HTML_ENABLED")
+    json_enabled_env = _get_env_bool("STORAGE_JSON_ENABLED")
     pull_enabled_env = _get_env_bool("PULL_ENABLED")
     local_retention_env = _get_env_int_or_none("LOCAL_RETENTION_DAYS")
     remote_retention_env = _get_env_int_or_none("REMOTE_RETENTION_DAYS")
@@ -597,6 +598,8 @@ def _load_storage_config(config_data: Dict) -> Dict:
             "SQLITE": formats.get("sqlite", True),
             "TXT": txt_enabled_env if txt_enabled_env is not None else formats.get("txt", True),
             "HTML": html_enabled_env if html_enabled_env is not None else formats.get("html", True),
+            # 静态 JSON 导出（定制 G3，APP 数据契约，默认关闭）
+            "JSON": json_enabled_env if json_enabled_env is not None else formats.get("json", False),
         },
         "LOCAL": {
             "DATA_DIR": local.get("data_dir", "output"),

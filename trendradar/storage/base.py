@@ -523,6 +523,31 @@ class StorageBackend(ABC):
         """
         pass
 
+    def save_json_report(self, key: str, content: str) -> Optional[str]:
+        """
+        保存 JSON 报告（可选功能，默认不支持）
+
+        Args:
+            key: 相对路径键（如 "index.json"、"days/2024-01-01.json"）
+            content: JSON 字符串内容
+
+        Returns:
+            保存的文件路径，不支持返回 None
+        """
+        return None
+
+    def load_json_report(self, key: str) -> Optional[str]:
+        """
+        读取已保存的 JSON 报告（可选功能，默认不支持）
+
+        Args:
+            key: 相对路径键
+
+        Returns:
+            JSON 字符串内容，不支持或不存在返回 None
+        """
+        return None
+
     @abstractmethod
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """

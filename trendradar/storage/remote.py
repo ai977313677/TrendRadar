@@ -705,6 +705,56 @@ class RemoteStorageBackend(SQLiteStorageMixin, StorageBackend):
             print(f"[远程存储] 保存 HTML 报告失败: {e}")
             return None
 
+    def save_json_report(self, key: str, content: str) -> Optional[str]:
+        """
+        保存 JSON 报告到临时目录（与 HTML 一致，交由部署流程上传）
+
+        结构：{temp_dir}/json/{key}
+
+        Args:
+            key: 相对路径键（如 "index.json"、"days/2024-01-01.json"）
+            content: JSON 字符串内容
+
+        Returns:
+            保存的文件路径
+        """
+        try:
+            json_dir = self.temp_dir / "json"
+            file_path = json_dir / key
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+
+            with open(file_path, "w", encoding="utf-8") as f:
+                f.write(content)
+
+            print(f"[远程存储] JSON 报告已保存: {file_path}")
+            return str(file_path)
+
+        except Exception as e:
+            print(f"[远程存储] 保存 JSON 报告失败: {e}")
+            return None
+
+    def load_json_report(self, key: str) -> Optional[str]:
+        """
+        从临时目录读取已保存的 JSON 报告
+
+        Args:
+            key: 相对路径键
+
+        Returns:
+            JSON 字符串内容，不存在返回 None
+        """
+        try:
+            file_path = self.temp_dir / "json" / key
+            if not file_path.exists():
+                return None
+
+            with open(file_path, "r", encoding="utf-8") as f:
+                return f.read()
+
+        except Exception as e:
+            print(f"[远程存储] 读取 JSON 报告失败: {e}")
+            return None
+
     # ========================================
     # 远程特有功能：资源清理
     # ========================================

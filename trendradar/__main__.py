@@ -858,6 +858,32 @@ class NewsAnalyzer:
                 translate_report_func=translate_report_func,
             )
 
+        # 静态 JSON 导出（定制 G3，APP 数据契约，默认关闭）
+        if self.ctx.config["STORAGE"]["FORMATS"].get("JSON", False):
+            json_name_to_id = {name: sid for sid, name in (id_to_name or {}).items()}
+            json_feed_name_to_id = {}
+            for feed in self.ctx.rss_feeds:
+                json_feed_name_to_id.setdefault(feed.get("name", ""), feed.get("id", ""))
+            self.ctx.export_json(
+                now=self.ctx.get_time(),
+                report_mode=mode,
+                new_titles=new_titles,
+                hotlist_groups=stats,
+                rss_groups=rss_items,
+                standalone_data=standalone_data,
+                ai_result=ai_result,
+                counts={
+                    "hotlist_total": total_titles,
+                    "hotlist_matched": sum(len(g.get("titles") or []) for g in stats) if stats else 0,
+                    "rss_total": self._rss_total_count,
+                    "rss_matched": self._rss_matched_count,
+                    "search_total": self._search_total_count,
+                    "search_matched": self._search_matched_count,
+                },
+                name_to_id=json_name_to_id,
+                rss_name_to_id=json_feed_name_to_id,
+            )
+
         return stats, html_file, ai_result, rss_items, standalone_data, rss_new_items, search_items, search_new_items
 
     def _send_notification_if_needed(

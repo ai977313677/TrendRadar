@@ -267,6 +267,14 @@ class StorageManager:
         """保存 HTML 报告"""
         return self.get_backend().save_html_report(html_content, filename)
 
+    def save_json_report(self, key: str, content: str) -> Optional[str]:
+        """保存 JSON 报告（定制 G3，静态 JSON 导出）"""
+        return self.get_backend().save_json_report(key, content)
+
+    def load_json_report(self, key: str) -> Optional[str]:
+        """读取已保存的 JSON 报告（本地/远程临时目录支持）"""
+        return self.get_backend().load_json_report(key)
+
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """检查是否是当天第一次抓取"""
         return self.get_backend().is_first_crawl_today(date)

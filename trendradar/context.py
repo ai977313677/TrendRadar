@@ -371,6 +371,12 @@ class AppContext:
             translate_report_func=translate_report_func,
         )
 
+    def export_json(self, **kwargs) -> Optional[str]:
+        """导出静态 JSON 契约文件（定制 G3，STORAGE.FORMATS.JSON 启用时调用）"""
+        from trendradar.report.json_exporter import JsonExporter
+
+        return JsonExporter(self.get_storage_manager()).export(**kwargs)
+
     def render_html(
         self,
         report_data: Dict,
