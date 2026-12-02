@@ -6,7 +6,7 @@
 - _stat_item / _day_item 契约字段映射（camelCase、缺失值 null）
 - _ai_blocks 区块提取（success 门控、空内容跳过）
 - _merge_timeline 时间线合并
-- JsonExporter.export 全链路（index/快照/天级聚合/days 索引 + 增量续写 runs）
+- JsonExporter.export 全链路（index/天级聚合/days 索引 + 增量续写 runs）
 """
 
 import json
@@ -266,9 +266,8 @@ class ExportTests(unittest.TestCase):
         result = self._export(storage)
         self.assertEqual(result, INDEX_FILENAME)
 
-        # index.json + 当轮快照 + 天级文件 + 天级索引
+        # index.json + 天级文件 + 天级索引（按 v3.3 批注：半小时镜像快照取消）
         self.assertIn(INDEX_FILENAME, storage.files)
-        self.assertIn("2026-12-02/09-00.json", storage.files)
         self.assertIn("days/2026-12-02.json", storage.files)
         self.assertIn(DAYS_INDEX_FILENAME, storage.files)
 
@@ -300,12 +299,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(index["counts"]["hotlistTotal"], 500)
         self.assertEqual(index["counts"]["rssMatched"], 1)
         self.assertEqual(index["counts"]["searchMatched"], 2)
-
-        # 当轮快照与 index 同构
-        self.assertEqual(
-            json.loads(storage.files["2026-12-02/09-00.json"]),
-            index,
-        )
+        self.assertNotIn("2026-12-02/09-00.json", storage.files)  # 快照已取消
 
     def test_day_file_and_index(self):
         storage = self._make_storage()

@@ -158,10 +158,6 @@ class JsonExporter:
             )
             self._put(INDEX_FILENAME, index)
 
-            # 当轮完整快照（与 index 同构，便于回放）
-            snapshot_key = f"{now.strftime('%Y-%m-%d')}/{now.strftime('%H-%M')}.json"
-            self._put(snapshot_key, index)
-
             day = self._build_day(now, ai_result, ai_diff, counts, summaries, fulltexts)
             self._put(f"days/{now.strftime('%Y-%m-%d')}.json", day)
             self._update_days_index(now, day)

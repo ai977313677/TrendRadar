@@ -582,6 +582,19 @@ ai:
 
 每步一个 commit（`custom: G1 ...`），可独立 revert。
 
+### 实施状态（2026-12-02 全部完成）
+
+| 步 | 状态 | commit |
+|---|---|---|
+| G1 模型档案 | ✅ | 2c1972d |
+| G2 source_policy | ✅ | d7e6341 |
+| G3 JSON 导出 | ✅（当轮快照镜像按批注 23 取消，只留 index/days/days.json） | 50ef917 + 收尾 |
+| G4 调度 + diff | ✅（三窗口调度冒烟 5 时刻全对，push 全程 false） | b05292d |
+| G5 双层摘要 | ✅（enrich 门默认关闭；104 单测全绿） | 9b3d877 |
+| 文档与配置注释 | ✅ config.yaml 注释随各步完成；README 补节暂缓 | — |
+
+G3/APP 核对（步骤 3 验证项）：index 契约与 APP `extractAll()` DATA 产物 1:1——九字段（title/url/source/rank/trend/time/count/rankTimeline/rankSource）+ 八预留字段（sourceId/sourceType/isNew/relevanceScore/summary/firstSeenAt/lastSeenAt/appearCount）、组 `{name,count,items}`、`generatedAt` `MM-DD HH:MM` 格式、aiBlocks `{title,content}`、stats `{label,value}` 均符合 6.2；APP 现仍走 DOM 提取，切 JSON 时仅需适配 aiBlocks.html→content 与 stats 渲染。
+
 ## 12. 风险清单
 
 | 风险 | 缓解 |
