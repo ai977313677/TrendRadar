@@ -54,6 +54,8 @@ class LocalStorageBackend(SQLiteStorageMixin, StorageBackend):
         self.enable_html = enable_html
         self.timezone = timezone
         self._db_connections: Dict[str, sqlite3.Connection] = {}
+        # 文章全文缓存连接（定制 G5 双层摘要，单一跨天库）
+        self._article_conn: Optional[sqlite3.Connection] = None
 
     @property
     def backend_name(self) -> str:
@@ -327,6 +329,34 @@ class LocalStorageBackend(SQLiteStorageMixin, StorageBackend):
     def get_all_rss_ids(self, date=None):
         return self._get_all_rss_ids_impl(date)
 
+    def get_all_rss_ids_with_summary(self, date=None):
+        """获取当日所有 RSS 条目（含 feed 原生 summary，定制 G5 §8.8 筛选增强）
+
+        mixin 的 SELECT 不含 summary 列且不允许修改，这里在本地后端补充读取。
+        """
+        try:
+            conn = self._get_connection(date, db_type="rss")
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT i.id, i.title, i.feed_id, f.name as feed_name,
+                       i.published_at, i.summary
+                FROM rss_items i
+                LEFT JOIN rss_feeds f ON i.feed_id = f.id
+                ORDER BY i.id
+            """)
+            return [
+                {
+                    "id": row[0], "title": row[1],
+                    "source_id": row[2], "source_name": row[3] or row[2],
+                    "published_at": row[4] or "",
+                    "summary": row[5] or "",
+                }
+                for row in cursor.fetchall()
+            ]
+        except Exception as e:
+            print(f"[本地存储] 获取 RSS 列表（含摘要）失败: {e}")
+            return []
+
     # ========================================
     # 本地特有功能：TXT/HTML 快照
     # ========================================
@@ -472,6 +502,78 @@ class LocalStorageBackend(SQLiteStorageMixin, StorageBackend):
             return None
 
     # ========================================
+    # 文章全文缓存（定制 G5 双层摘要）
+    # ========================================
+
+    def _get_article_conn(self) -> sqlite3.Connection:
+        """获取文章缓存连接（单一跨天库：output/article/contents.db）"""
+        if self._article_conn is None:
+            db_dir = self.data_dir / "article"
+            db_dir.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(db_dir / "contents.db"))
+            conn.row_factory = sqlite3.Row
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS article_contents (
+                    url TEXT PRIMARY KEY,
+                    title TEXT DEFAULT '',
+                    summary TEXT DEFAULT '',
+                    fulltext TEXT DEFAULT '',
+                    enriched_at TEXT DEFAULT '',
+                    enriched_date TEXT DEFAULT '',
+                    model TEXT DEFAULT ''
+                );
+                CREATE INDEX IF NOT EXISTS idx_article_enriched_date
+                    ON article_contents(enriched_date);
+            """)
+            conn.commit()
+            self._article_conn = conn
+        return self._article_conn
+
+    def get_article_content(self, url: str) -> Optional[Dict[str, str]]:
+        """按 URL 读取文章缓存（同 URL 永不重抓）"""
+        try:
+            row = self._get_article_conn().execute(
+                "SELECT title, summary, fulltext, model FROM article_contents WHERE url = ?",
+                (url,),
+            ).fetchone()
+            if row is None:
+                return None
+            return {
+                "title": row["title"] or "",
+                "summary": row["summary"] or "",
+                "fulltext": row["fulltext"] or "",
+                "model": row["model"] or "",
+            }
+        except Exception as e:
+            print(f"[本地存储] 读取文章缓存失败: {e}")
+            return None
+
+    def save_article_content(
+        self, url: str, title: str, summary: str, fulltext: str, model: str = ""
+    ) -> bool:
+        """保存/更新文章缓存（同 URL 覆盖）"""
+        try:
+            now = self._get_configured_time()
+            self._get_article_conn().execute("""
+                INSERT INTO article_contents
+                    (url, title, summary, fulltext, enriched_at, enriched_date, model)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(url) DO UPDATE SET
+                    title = excluded.title,
+                    summary = excluded.summary,
+                    fulltext = excluded.fulltext,
+                    enriched_at = excluded.enriched_at,
+                    enriched_date = excluded.enriched_date,
+                    model = excluded.model
+            """, (url, title, summary, fulltext,
+                  now.strftime("%Y-%m-%d %H:%M:%S"), now.strftime("%Y-%m-%d"), model))
+            self._article_conn.commit()
+            return True
+        except Exception as e:
+            print(f"[本地存储] 保存文章缓存失败: {e}")
+            return False
+
+    # ========================================
     # 本地特有功能：资源清理
     # ========================================
 
@@ -485,6 +587,14 @@ class LocalStorageBackend(SQLiteStorageMixin, StorageBackend):
                 print(f"[本地存储] 关闭连接失败 {db_path}: {e}")
 
         self._db_connections.clear()
+
+        if self._article_conn is not None:
+            try:
+                self._article_conn.close()
+                print("[本地存储] 关闭文章缓存数据库连接")
+            except Exception as e:
+                print(f"[本地存储] 关闭文章缓存连接失败: {e}")
+            self._article_conn = None
 
     def cleanup_old_data(self, retention_days: int) -> int:
         """
@@ -573,6 +683,21 @@ class LocalStorageBackend(SQLiteStorageMixin, StorageBackend):
                             print(f"[本地存储] 清理过期数据: {snapshot_type}/{date_folder.name}")
                         except Exception as e:
                             print(f"[本地存储] 删除目录失败 {date_folder}: {e}")
+
+            # 文章缓存行级清理（定制 G5）：按 enriched_date 剔除过期全文/摘要
+            try:
+                cutoff_str = cutoff_date.strftime("%Y-%m-%d")
+                conn = self._article_conn or self._get_article_conn()
+                cursor = conn.execute(
+                    "DELETE FROM article_contents WHERE enriched_date != '' AND enriched_date < ?",
+                    (cutoff_str,),
+                )
+                if cursor.rowcount > 0:
+                    conn.commit()
+                    deleted_count += cursor.rowcount
+                    print(f"[本地存储] 清理过期文章缓存: {cursor.rowcount} 条")
+            except Exception as e:
+                print(f"[本地存储] 清理文章缓存失败: {e}")
 
             if deleted_count > 0:
                 print(f"[本地存储] 共清理 {deleted_count} 个过期文件/目录")

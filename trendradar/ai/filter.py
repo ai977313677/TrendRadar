@@ -16,6 +16,9 @@ from typing import Any, Callable, Dict, List, Optional
 from trendradar.ai.client import AIClient
 from trendradar.ai.prompt_loader import load_prompt_template
 
+# 筛选行摘要截断上限（定制 G5 §8.8：RSS 行追加 feed 原生 summary，零抓取成本）
+CLASSIFY_SUMMARY_MAX_CHARS = 200
+
 
 @dataclass
 class AIFilterResult:
@@ -338,11 +341,18 @@ class AIFilter:
             for t in tags
         )
 
-        # 构建新闻列表文本
-        news_list = "\n".join(
-            f"{t['id']}. [{t.get('source', '')}] {t['title']}"
-            for t in titles
-        )
+        # 构建新闻列表文本（定制 G5 §8.8：携带摘要时追加摘要行，帮助筛选模型理解内容）
+        lines = []
+        for t in titles:
+            row = f"{t['id']}. [{t.get('source', '')}] {t['title']}"
+            summary = (t.get("summary") or "").strip()
+            if summary:
+                excerpt = " ".join(summary.split())
+                if len(excerpt) > CLASSIFY_SUMMARY_MAX_CHARS:
+                    excerpt = excerpt[:CLASSIFY_SUMMARY_MAX_CHARS].rstrip() + "..."
+                row += f"\n   摘要：{excerpt}"
+            lines.append(row)
+        news_list = "\n".join(lines)
 
         # 填充模板
         user_prompt = self.classify_user

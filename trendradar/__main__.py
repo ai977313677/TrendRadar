@@ -22,6 +22,7 @@ from trendradar.crawler import DataFetcher
 from trendradar.storage import convert_crawl_results_to_news_data
 from trendradar.utils.time import DEFAULT_TIMEZONE, is_within_days, calculate_days_old, format_iso_time_friendly
 from trendradar.ai import AIAnalyzer, AIAnalysisResult
+from trendradar.ai.content_enricher import ContentEnricher
 from trendradar.core.scheduler import ResolvedSchedule
 from trendradar.commands import check_all_versions, run_doctor, run_test_notification, handle_status_commands
 from trendradar.commands.version import _fetch_remote_version, _parse_version
@@ -476,6 +477,16 @@ class NewsAnalyzer:
                 ai_stats, ai_rss_stats, ai_id_to_name
             )
 
+            # 双层摘要（定制 G5，§8.7）：筛选完成后、分析前抓取 Top-K 文章生成 cheap 摘要；
+            # 关闭时（enrich.enabled false 或 roles.enrich 未绑定）零抓取零 AI 调用
+            self._enrich_summaries = None
+            self._enrich_fulltexts = {}
+            enrich_cfg = self.ctx.config.get("AI_ENRICH", {})
+            if enrich_cfg.get("ENABLED", False) and enrich_cfg.get("ROLE_BOUND", False):
+                enrich_summaries, enrich_fulltexts = self._run_enrich(ai_stats, ai_rss_stats)
+                self._enrich_summaries = enrich_summaries or None
+                self._enrich_fulltexts = enrich_fulltexts or {}
+
             result = analyzer.analyze(
                 stats=ai_stats,
                 rss_stats=ai_rss_stats,
@@ -485,6 +496,7 @@ class NewsAnalyzer:
                 platforms=platforms,
                 keywords=keywords,
                 standalone_data=ai_standalone,
+                enrich_summaries=self._enrich_summaries,
             )
 
             # 设置 AI 分析使用的模式
@@ -520,6 +532,21 @@ class NewsAnalyzer:
             print(f"[AI] 详细错误堆栈:", file=sys.stderr)
             traceback.print_exc(file=sys.stderr)
             return AIAnalysisResult(success=False, error=f"{error_type}: {error_msg}")
+
+    def _run_enrich(self, stats, rss_stats):
+        """执行双层摘要抓取（定制 G5，§8.7）：失败安全，返回 (summaries, fulltexts)"""
+        try:
+            enricher = ContentEnricher(
+                self.ctx.config.get("AI", {}),
+                self.ctx.config.get("AI_ENRICH", {}),
+                self.ctx.get_storage_manager(),
+                get_time_func=self.ctx.get_time,
+                debug=self.ctx.config.get("DEBUG", False),
+            )
+            return enricher.enrich_pool([stats, rss_stats])
+        except Exception as e:
+            print(f"[AI摘要] 执行出错（已降级跳过）: {e}")
+            return {}, {}
 
     def _load_analysis_data(
         self,
@@ -929,6 +956,8 @@ class NewsAnalyzer:
                 name_to_id=json_name_to_id,
                 rss_name_to_id=json_feed_name_to_id,
                 ai_diff=ai_diff,
+                summaries=getattr(self, "_enrich_summaries", None),
+                fulltexts=getattr(self, "_enrich_fulltexts", None) or None,
             )
 
         return stats, html_file, ai_result, rss_items, standalone_data, rss_new_items, search_items, search_new_items

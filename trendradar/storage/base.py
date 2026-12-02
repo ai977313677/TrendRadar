@@ -548,6 +548,29 @@ class StorageBackend(ABC):
         """
         return None
 
+    def get_article_content(self, url: str) -> Optional[Dict[str, str]]:
+        """
+        读取文章全文缓存（定制 G5 双层摘要，可选功能，默认不支持）
+
+        Args:
+            url: 文章链接
+
+        Returns:
+            {"title", "summary", "fulltext", "model"}，不支持或未命中返回 None
+        """
+        return None
+
+    def save_article_content(
+        self, url: str, title: str, summary: str, fulltext: str, model: str = ""
+    ) -> bool:
+        """
+        保存文章全文缓存（定制 G5 双层摘要，可选功能，默认不支持）
+
+        Returns:
+            是否保存成功，不支持返回 False
+        """
+        return False
+
     @abstractmethod
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """

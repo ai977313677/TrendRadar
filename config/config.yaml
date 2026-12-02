@@ -523,6 +523,16 @@ ai:
   # 当天首次分析没有对比对象，自动跳过；对比失败不影响主流程。
   # ai_diff:
   #   enabled: true          # 是否启用（默认 true；设 false 完全关闭）
+  #
+  # 双层摘要（定制 G5）：抓取 Top-K 文章全文 → cheap 模型生成短摘要，
+  # 摘要进 AI 筛选/分析行与 JSON 条目级 summary，全文进 days/{date}.json 的 fulltexts。
+  # 生效条件 = enrich.enabled 且 roles.enrich 已绑定档案；两者缺任一则整体关闭（与上游一致）。
+  # 摘要缓存（同 URL 永不重抓）存于 output/article/contents.db，随保留天数剔除。
+  # enrich:
+  #   enabled: false         # 是否启用（默认 false）
+  #   top_k: 12              # 每轮抓取条数上限（筛选后条目按 count 降序、rank 升序取）
+  #   max_chars: 1500        # 送入摘要模型的全文截断长度
+  #   summary_max_chars: 120 # 生成的摘要截断长度
 
 
 

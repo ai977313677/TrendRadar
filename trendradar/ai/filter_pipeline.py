@@ -299,7 +299,9 @@ class AIFilterPipeline:
         analyzed_rss = set()
 
         if self._rss_enabled:
-            all_rss = self.storage.get_all_rss_ids()
+            # 筛选增强（定制 G5 §8.8）：优先读取带 feed 原生 summary 的条目（本地后端支持）
+            with_summary = getattr(self.storage, "get_all_rss_ids_with_summary", None)
+            all_rss = with_summary() if callable(with_summary) else self.storage.get_all_rss_ids()
 
             fresh_rss = []
             for n in all_rss:
@@ -370,7 +372,8 @@ class AIFilterPipeline:
                 time.sleep(batch_interval)
             batch = pending_rss[i:i + batch_size]
             titles_for_ai = [
-                {"id": n["id"], "title": n["title"], "source": n.get("source_name", "")}
+                {"id": n["id"], "title": n["title"], "source": n.get("source_name", ""),
+                 "summary": n.get("summary", "")}
                 for n in batch
             ]
             batch_results = ai_filter.classify_batch(titles_for_ai, active_tags, interests_content)

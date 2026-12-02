@@ -275,6 +275,16 @@ class StorageManager:
         """读取已保存的 JSON 报告（本地/远程临时目录支持）"""
         return self.get_backend().load_json_report(key)
 
+    def get_article_content(self, url: str):
+        """读取文章全文缓存（定制 G5 双层摘要）"""
+        return self.get_backend().get_article_content(url)
+
+    def save_article_content(
+        self, url: str, title: str, summary: str, fulltext: str, model: str = ""
+    ) -> bool:
+        """保存文章全文缓存（定制 G5 双层摘要）"""
+        return self.get_backend().save_article_content(url, title, summary, fulltext, model)
+
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """检查是否是当天第一次抓取"""
         return self.get_backend().is_first_crawl_today(date)

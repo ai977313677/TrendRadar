@@ -493,6 +493,23 @@ def _load_ai_analysis_config(config_data: Dict) -> Dict:
     }
 
 
+def _load_enrich_config(config_data: Dict) -> Dict:
+    """加载双层摘要配置（定制 G5，§8.6；模型配置走 ai.roles.enrich 绑定的档案）"""
+    ai_section = config_data.get("ai", {}) or {}
+    enrich = ai_section.get("enrich", {}) or {}
+
+    enabled_env = _get_env_bool("AI_ENRICH_ENABLED")
+
+    return {
+        # 生效总开关 = ENABLED and ROLE_BOUND（roles.enrich 缺省时 G5 整体关闭，与上游行为一致）
+        "ENABLED": enabled_env if enabled_env is not None else enrich.get("enabled", False),
+        "ROLE_BOUND": bool((ai_section.get("roles", {}) or {}).get(AI_ROLE_ENRICH)),
+        "TOP_K": enrich.get("top_k", 12),
+        "MAX_CHARS": enrich.get("max_chars", 1500),
+        "SUMMARY_MAX_CHARS": enrich.get("summary_max_chars", 120),
+    }
+
+
 def _load_ai_translation_config(config_data: Dict) -> Dict:
     """加载 AI 翻译配置（功能配置，模型配置见 _load_ai_config）"""
     trans_config = config_data.get("ai_translation", {})
@@ -825,6 +842,9 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
 
     # AI 分析配置
     config["AI_ANALYSIS"] = _load_ai_analysis_config(config_data)
+
+    # 双层摘要配置（定制 G5；模型配置走 ai.roles.enrich 绑定的档案）
+    config["AI_ENRICH"] = _load_enrich_config(config_data)
 
     # AI 翻译配置
     config["AI_TRANSLATION"] = _load_ai_translation_config(config_data)

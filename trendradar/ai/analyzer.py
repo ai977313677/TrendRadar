@@ -79,6 +79,20 @@ class PreparedNewsContent(NamedTuple):
     search_analyzed: int = 0
 
 
+# 双层摘要行截断上限（定制 G5 §8.5：enrich 摘要 ≤120 已在生成端截断，feed 兜底摘要按此截）
+_ENRICH_SUMMARY_CLIP = 200
+
+
+def _summary_line(summary: str, clip: int = _ENRICH_SUMMARY_CLIP) -> str:
+    """构建"  摘要：..."补充行（与联网搜索摘要行同款式）"""
+    text = " ".join((summary or "").split())
+    if not text:
+        return ""
+    if clip > 0 and len(text) > clip:
+        text = text[:clip].rstrip() + "..."
+    return f"  摘要：{text}"
+
+
 class AIAnalyzer:
     """AI 分析器"""
 
@@ -138,6 +152,7 @@ class AIAnalyzer:
         keywords: Optional[List[str]] = None,
         standalone_data: Optional[Dict] = None,
         search_stats: Optional[List[Dict]] = None,
+        enrich_summaries: Optional[Dict[str, str]] = None,
     ) -> AIAnalysisResult:
         """
         执行 AI 分析
@@ -151,6 +166,7 @@ class AIAnalyzer:
             keywords: 关键词列表
             standalone_data: 独立展示区数据
             search_stats: 联网搜索统计数据
+            enrich_summaries: 双层摘要 {url: 摘要}（定制 G5，可选）
 
         Returns:
             AIAnalysisResult: 分析结果
@@ -180,7 +196,7 @@ class AIAnalyzer:
             )
 
         # 准备新闻内容并获取统计数据
-        prepared = self._prepare_news_content(stats, rss_stats, search_stats)
+        prepared = self._prepare_news_content(stats, rss_stats, search_stats, enrich_summaries)
         total_news = prepared.hotlist_total + prepared.rss_total + prepared.search_total
 
         if not prepared.news_content and not prepared.rss_content and not prepared.search_content:
@@ -303,6 +319,7 @@ class AIAnalyzer:
         stats: List[Dict],
         rss_stats: Optional[List[Dict]] = None,
         search_stats: Optional[List[Dict]] = None,
+        enrich_summaries: Optional[Dict[str, str]] = None,
     ) -> PreparedNewsContent:
         news_lines = []
         rss_lines = []
@@ -364,6 +381,11 @@ class AIAnalyzer:
 
                         news_lines.append(line)
 
+                        # 双层摘要（定制 G5 §8.5）：按 URL 注入 enrich 摘要行
+                        summary = (enrich_summaries or {}).get((t.get("url") or "").strip())
+                        if summary:
+                            news_lines.append(_summary_line(summary))
+
                         news_count += 1
                         if news_count >= self.max_news:
                             break
@@ -401,6 +423,12 @@ class AIAnalyzer:
                         if time_display:
                             line += f" | {time_display}"
                         rss_lines.append(line)
+
+                        # 双层摘要（定制 G5 §8.5）：enrich 摘要优先，feed 原生 summary 兜底
+                        url = (t.get("url") or "").strip()
+                        summary = (enrich_summaries or {}).get(url) or t.get("summary") or ""
+                        if summary:
+                            rss_lines.append(_summary_line(summary))
 
                         rss_count += 1
                         if rss_count >= remaining:

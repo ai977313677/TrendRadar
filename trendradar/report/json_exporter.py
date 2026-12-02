@@ -31,7 +31,10 @@ _AI_BLOCK_FIELDS = (
 )
 
 
-def _day_item(item: Dict[str, Any], source_id: str, source_type: str) -> Dict[str, Any]:
+def _day_item(
+    item: Dict[str, Any], source_id: str, source_type: str,
+    summaries: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
     """库内条目（NewsItem/RSSItem.to_dict）→ 契约条目"""
     timeline = item.get("rank_timeline") or []
     ranks = item.get("ranks") or []
@@ -39,6 +42,7 @@ def _day_item(item: Dict[str, Any], source_id: str, source_type: str) -> Dict[st
         rank = item.get("rank") or (ranks[-1] if ranks else None)
     else:
         rank = None
+    url = (item.get("url") or "").strip()
     return {
         "title": item.get("title") or "",
         "url": item.get("url") or None,
@@ -53,19 +57,23 @@ def _day_item(item: Dict[str, Any], source_id: str, source_type: str) -> Dict[st
         "sourceType": source_type,
         "isNew": None,
         "relevanceScore": None,
-        "summary": None,
+        "summary": (summaries or {}).get(url) or item.get("summary") or None,
         "firstSeenAt": item.get("first_time") or None,
         "lastSeenAt": item.get("last_time") or None,
         "appearCount": item.get("count"),
     }
 
 
-def _stat_item(t: Dict[str, Any], source_id: str, source_type: str) -> Dict[str, Any]:
+def _stat_item(
+    t: Dict[str, Any], source_id: str, source_type: str,
+    summaries: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
     """统计条目（count_word_frequency / count_rss_frequency 的 title_data）→ 契约条目"""
     timeline = t.get("rank_timeline") or []
     ranks = t.get("ranks") or []
     rank = ranks[0] if ranks else None
     is_new = t.get("is_new")
+    url = (t.get("url") or "").strip()
     return {
         "title": t.get("title") or "",
         "url": t.get("url") or None,
@@ -80,7 +88,7 @@ def _stat_item(t: Dict[str, Any], source_id: str, source_type: str) -> Dict[str,
         "sourceType": source_type,
         "isNew": bool(is_new) if is_new is not None else None,
         "relevanceScore": t.get("relevance_score"),
-        "summary": t.get("summary") or None,
+        "summary": (summaries or {}).get(url) or t.get("summary") or None,
         "firstSeenAt": t.get("first_time") or None,
         "lastSeenAt": t.get("last_time") or None,
         "appearCount": t.get("count"),
@@ -134,6 +142,8 @@ class JsonExporter:
         counts: Optional[Dict[str, int]] = None,
         name_to_id: Optional[Dict[str, str]] = None,
         rss_name_to_id: Optional[Dict[str, str]] = None,
+        summaries: Optional[Dict[str, str]] = None,
+        fulltexts: Optional[Dict[str, str]] = None,
     ) -> Optional[str]:
         """导出全部契约文件；返回 index.json 的存储键（便于日志），失败返回 None"""
         try:
@@ -144,6 +154,7 @@ class JsonExporter:
             index = self._build_index(
                 now, report_mode, new_titles, hotlist_groups, rss_groups,
                 standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
+                summaries,
             )
             self._put(INDEX_FILENAME, index)
 
@@ -151,7 +162,7 @@ class JsonExporter:
             snapshot_key = f"{now.strftime('%Y-%m-%d')}/{now.strftime('%H-%M')}.json"
             self._put(snapshot_key, index)
 
-            day = self._build_day(now, ai_result, ai_diff, counts)
+            day = self._build_day(now, ai_result, ai_diff, counts, summaries, fulltexts)
             self._put(f"days/{now.strftime('%Y-%m-%d')}.json", day)
             self._update_days_index(now, day)
             return INDEX_FILENAME
@@ -165,6 +176,7 @@ class JsonExporter:
     def _build_index(
         self, now, report_mode, new_titles, hotlist_groups, rss_groups,
         standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
+        summaries=None,
     ) -> Dict[str, Any]:
         ai_blocks = _ai_blocks(ai_result)
         return {
@@ -173,13 +185,13 @@ class JsonExporter:
             "generatedAtIso": now.isoformat(),
             "reportMode": report_mode or "",
             "stats": self._build_stats(counts),
-            "news": self._news_groups(new_titles),
+            "news": self._news_groups(new_titles, summaries),
             "hotlist": [
-                self._stat_group(g, "platform", name_to_id, "hotlist")
+                self._stat_group(g, "platform", name_to_id, "hotlist", summaries)
                 for g in (hotlist_groups or [])
             ],
             "rss": [
-                self._stat_group(g, "rss", rss_name_to_id, "rss")
+                self._stat_group(g, "rss", rss_name_to_id, "rss", summaries)
                 for g in (rss_groups or [])
             ],
             "sources": self._sources(standalone_data),
@@ -207,7 +219,9 @@ class JsonExporter:
             "searchMatched": counts.get("search_matched", 0),
         }
 
-    def _news_groups(self, new_titles: Optional[Dict]) -> List[Dict[str, Any]]:
+    def _news_groups(
+        self, new_titles: Optional[Dict], summaries: Optional[Dict[str, str]] = None
+    ) -> List[Dict[str, Any]]:
         """new_titles: {source_id: {title: NewsItem|dict}} → 分组"""
         groups = []
         for source_id, titles in sorted((new_titles or {}).items()):
@@ -215,7 +229,7 @@ class JsonExporter:
             for title, item in titles.items():
                 data = item.to_dict() if hasattr(item, "to_dict") else dict(item)
                 data.setdefault("title", title)
-                items.append(_stat_item(data, source_id, "hotlist"))
+                items.append(_stat_item(data, source_id, "hotlist", summaries))
             items.sort(key=lambda x: (x["rank"] is None, x["rank"] if x["rank"] is not None else 0))
             groups.append({
                 "id": source_id,
@@ -226,13 +240,14 @@ class JsonExporter:
         return groups
 
     def _stat_group(
-        self, group: Dict[str, Any], id_kind: str, name_to_id: Dict[str, str], source_type: str
+        self, group: Dict[str, Any], id_kind: str, name_to_id: Dict[str, str],
+        source_type: str, summaries: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """统计分组（keyword/platform/rss 统计结构）→ 契约分组"""
         group_name = group.get("word") or group.get("source_name") or ""
         group_id = name_to_id.get(group_name, group_name)
         items = [
-            _stat_item(t, name_to_id.get(t.get("source_name", ""), ""), source_type)
+            _stat_item(t, name_to_id.get(t.get("source_name", ""), ""), source_type, summaries)
             for t in (group.get("titles") or [])
         ]
         items.sort(key=lambda x: (x["rank"] is None, x["rank"] if x["rank"] is not None else 0))
@@ -272,8 +287,25 @@ class JsonExporter:
     # ------------------------------------------------------------------
     # 天级聚合
     # ------------------------------------------------------------------
-    def _build_day(self, now, ai_result: Any, ai_diff: Optional[Dict[str, Any]], counts: Dict[str, int]) -> Dict[str, Any]:
+    def _build_day(
+        self, now, ai_result: Any, ai_diff: Optional[Dict[str, Any]], counts: Dict[str, int],
+        summaries: Optional[Dict[str, str]] = None,
+        fulltexts: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
         date = now.strftime("%Y-%m-%d")
+
+        # 既有 runs / fulltexts（当天文件已存在则续写）
+        existing = self._get(f"days/{date}.json")
+        runs: List[Dict[str, Any]] = []
+        if isinstance(existing, dict):
+            runs = list(existing.get("runs") or [])
+
+        # 全文区块（定制 G5 §8.5）：仅进 days 文件，index 无全文；历史在前、本轮覆盖
+        merged_fulltexts: Dict[str, Any] = {}
+        if isinstance(existing, dict) and isinstance(existing.get("fulltexts"), dict):
+            merged_fulltexts.update(existing["fulltexts"])
+        for url, text in (fulltexts or {}).items():
+            merged_fulltexts[url] = {"text": text}
 
         # 当天库内全量条目（union）
         merged_news: Dict[tuple, Dict[str, Any]] = {}
@@ -287,7 +319,7 @@ class JsonExporter:
                 data.setdefault("source_name", "")
                 key = (source_id, data.get("title", ""))
                 if key not in merged_news:
-                    merged_news[key] = _day_item(data, source_id, "hotlist")
+                    merged_news[key] = _day_item(data, source_id, "hotlist", summaries)
                 else:
                     kept = merged_news[key]
                     kept["rankTimeline"] = _merge_timeline(kept["rankTimeline"], data.get("rank_timeline"))
@@ -309,14 +341,8 @@ class JsonExporter:
                 data.setdefault("source_name", "")
                 key = (feed_id, data.get("url") or data.get("title", ""))
                 if key not in merged_rss:
-                    merged_rss[key] = _day_item(data, feed_id, "rss")
+                    merged_rss[key] = _day_item(data, feed_id, "rss", summaries)
         rss_items = sorted(merged_rss.values(), key=lambda x: x.get("time") or "")
-
-        # 既有 runs（当天文件已存在则续写）
-        runs: List[Dict[str, Any]] = []
-        existing = self._get(f"days/{date}.json")
-        if isinstance(existing, dict):
-            runs = list(existing.get("runs") or [])
 
         run_time = now.strftime("%H:%M")
         runs = [r for r in runs if r.get("time") != run_time]
@@ -342,6 +368,7 @@ class JsonExporter:
             ],
             "news": news_items,
             "rss": rss_items,
+            "fulltexts": merged_fulltexts,
             "newsCount": len(news_items),
             "rssCount": len(rss_items),
             "aiRuns": len(runs),
