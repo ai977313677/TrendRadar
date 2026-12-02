@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XHS Reader 三 Tab 结构原型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  body { background:#e8eaed; display:flex; flex-direction:column; align-items:center; padding:24px; gap:16px; }
+
+  /* 数据流示意 */
+  .flow { background:#fff; border-radius:10px; padding:14px 18px; font-size:13px; color:#333; max-width:440px; width:100%; line-height:2; }
+  .flow b { color:#0a6cff; }
+  .flow .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; margin:0 2px; }
+  .t-json { background:#e3f0ff; color:#0a6cff; }
+  .t-local { background:#e6f7e9; color:#1a9c48; }
+
+  /* 手机壳 */
+  .phone { width:390px; height:760px; background:#f5f6f7; border-radius:36px; border:10px solid #111; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.25); }
+  .statusbar { height:34px; display:flex; justify-content:space-between; padding:8px 22px 0; font-size:12px; color:#333; background:#f5f6f7; }
+  .appbar { padding:10px 16px 6px; background:#f5f6f7; }
+  .appbar h1 { font-size:17px; }
+  .appbar .gen { font-size:11px; color:#999; margin-top:2px; }
+
+  .content { flex:1; overflow-y:auto; padding:0 12px 12px; }
+  .pane { display:none; }
+  .pane.active { display:block; }
+
+  /* 通用卡片 */
+  .card { background:#fff; border-radius:12px; padding:12px; margin-bottom:10px; }
+  .sec-title { font-size:13px; font-weight:600; color:#333; margin:4px 2px 8px; display:flex; align-items:center; gap:6px; }
+  .src-badge { font-size:10px; padding:1px 6px; border-radius:8px; }
+
+  /* 看板 */
+  .stats-row { display:flex; gap:8px; margin-bottom:10px; }
+  .stat { flex:1; background:#fff; border-radius:12px; padding:10px 6px; text-align:center; }
+  .stat .v { font-size:18px; font-weight:700; color:#111; }
+  .stat .k { font-size:11px; color:#888; margin-top:2px; }
+  .ai-card { border-left:3px solid #0a6cff; }
+  .ai-card h3 { font-size:13px; color:#0a6cff; margin-bottom:6px; }
+  .ai-card p { font-size:12px; color:#444; line-height:1.6; }
+  .ai-collapse { font-size:11px; color:#999; text-align:center; margin-top:6px; }
+  .news-item { font-size:12px; color:#333; padding:6px 0; border-bottom:1px dashed #eee; display:flex; gap:6px; }
+  .news-item:last-child { border-bottom:none; }
+  .new-flag { background:#ffe9e3; color:#e8552e; font-size:10px; padding:1px 5px; border-radius:6px; flex-shrink:0; }
+
+  /* 热榜 */
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:2px 0 10px; }
+  .chip { flex-shrink:0; padding:4px 12px; border-radius:14px; font-size:12px; background:#fff; color:#555; border:1px solid #e3e3e3; }
+  .chip.on { background:#111; color:#fff; border-color:#111; }
+  .chip.src { background:#eef3ff; color:#3a6cf0; border-color:#d5e0ff; }
+  .rank-item { display:flex; align-items:flex-start; gap:8px; padding:8px 0; border-bottom:1px solid #f2f2f2; }
+  .rank-item:last-child { border-bottom:none; }
+  .rk { width:22px; height:22px; border-radius:6px; background:#f0f0f0; color:#666; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .rk.top { background:#ffe9e3; color:#e8552e; }
+  .rk .body { flex:1; min-width:0; }
+  .rank-item .ti { font-size:13px; color:#222; line-height:1.4; }
+  .rank-item .meta { font-size:11px; color:#999; margin-top:3px; display:flex; gap:8px; align-items:center; }
+  .up { color:#e8552e; } .flat { color:#bbb; }
+  .group-label { font-size:12px; font-weight:600; color:#0a6cff; margin:12px 2px 4px; }
+
+  /* 信源 */
+  .add-btn { width:100%; padding:11px; border:none; border-radius:12px; background:#111; color:#fff; font-size:14px; margin-bottom:12px; }
+  .feed { display:flex; align-items:center; gap:10px; }
+  .feed .ic { width:36px; height:36px; border-radius:10px; background:#e6f7e9; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .feed .n { font-size:13px; color:#222; font-weight:600; }
+  .feed .u { font-size:11px; color:#999; margin-top:2px; }
+  .feed .del { margin-left:auto; color:#ccc; font-size:16px; }
+
+  /* 底部导航 */
+  .tabbar { height:58px; background:#fff; border-top:1px solid #eee; display:flex; }
+  .tab { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:11px; color:#999; cursor:pointer; }
+  .tab .ico { font-size:20px; }
+  .tab.on { color:#111; font-weight:600; }
+
+  .note { font-size:12px; color:#666; max-width:440px; line-height:1.8; }
+</style>
+</head>
+<body>
+
+<div class="flow">
+  <b>数据流：</b><br>
+  TrendRadar <span class="tag t-json">index.json</span> ──→ <b>看板</b>（stats · aiBlocks · news）＋ <b>热榜</b>（hotlist · rss · sources 筛选）<br>
+  APP 本地 <span class="tag t-local">rss.db</span> ──→ <b>信源</b>（订阅管理，与 JSON 无关）
+</div>
+
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>5G ▮</span></div>
+  <div class="appbar"><h1>XHS Reader</h1><div class="gen">数据：12-01 08:33 · 来自 index.json · generatedAt</div></div>
+
+  <div class="content">
+
+    <!-- 看板 -->
+    <div class="pane active" id="pane-dash">
+      <div class="stats-row">
+        <div class="stat"><div class="v">120</div><div class="k">热榜总量</div></div>
+        <div class="stat"><div class="v">30</div><div class="k">RSS 总量</div></div>
+        <div class="stat"><div class="v">18</div><div class="k">筛选命中</div></div>
+        <div class="stat"><div class="v">25</div><div class="k">置顶源</div></div>
+      </div>
+
+      <div class="sec-title">今日洞察 <span class="src-badge t-json">DATA.aiBlocks（原 AI tab 并入）</span></div>
+      <div class="card ai-card">
+        <h3>核心趋势</h3>
+        <p>AI Agent 落地讨论升温，多家厂商发布多模态推理模型；芯片出口管制相关报道热度上升……</p>
+        <div class="ai-collapse">展开 · 还有 4 个板块（情绪争议/关键信号/RSS 洞察/展望策略）</div>
+      </div>
+
+      <div class="sec-title">新上榜 <span class="src-badge t-json">DATA.news（isNew）</span></div>
+      <div class="card">
+        <div class="news-item"><span class="new-flag">新</span><span>某大模型发布推理版本，跑分登顶</span></div>
+        <div class="news-item"><span class="new-flag">新</span><span>芯片新规细节公布，产业链回应</span></div>
+        <div class="news-item"><span class="new-flag">新</span><span>某开源项目获数百万星标</span></div>
+      </div>
+    </div>
+
+    <!-- 热榜 -->
+    <div class="pane" id="pane-rank">
+      <div class="chips">
+        <div class="chip on">AI</div><div class="chip">财经</div><div class="chip">科技</div><div class="chip">国际</div>
+      </div>
+      <div class="chips">
+        <div class="chip src on">微博</div><div class="chip src">知乎</div><div class="chip src">HN</div><div class="chip src">36kr</div>
+        <span style="font-size:11px;color:#bbb;align-self:center;">← sources[].name 做筛选 key</span>
+      </div>
+
+      <div class="group-label">AI · 6 条</div>
+      <div class="card">
+        <div class="rank-item"><div class="rk top">3</div><div class="body">
+          <div class="ti">某大模型发布推理版本，跑分登顶</div>
+          <div class="meta"><span>微博热搜</span><span class="up">↑2</span><span>07:30</span></div>
+        </div></div>
+        <div class="rank-item"><div class="rk">5</div><div class="body">
+          <div class="ti">Hacker News：Agent 框架横评引发讨论</div>
+          <div class="meta"><span>Hacker News</span><span class="flat">—</span><span>08:00</span></div>
+        </div></div>
+        <div class="rank-item"><div class="rk">7</div><div class="body">
+          <div class="ti">国产芯片推理成本再降一个量级</div>
+          <div class="meta"><span>知乎热榜</span><span class="up">new</span><span>08:12</span></div>
+        </div></div>
+      </div>
+      <div class="group-label">财经 · 4 条</div>
+      <div class="card">
+        <div class="rank-item"><div class="rk top">1</div><div class="body">
+          <div class="ti">芯片新规细节公布，产业链回应</div>
+          <div class="meta"><span>财联社电报</span><span class="flat">—</span><span>07:45</span></div>
+        </div></div>
+        <div class="rank-item"><div class="rk">4</div><div class="body">
+          <div class="ti">某新能源车企月交付创历史新高</div>
+          <div class="meta"><span>微博热搜</span><span class="up">↑1</span><span>08:05</span></div>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- 信源 -->
+    <div class="pane" id="pane-src">
+      <button class="add-btn">＋ 添加订阅（本地 rss.db）</button>
+      <div class="sec-title">我的订阅 <span class="src-badge t-local">本地 rss.db · 与 index.json 无关</span></div>
+      <div class="card feed"><div class="ic">📰</div><div><div class="n">Hacker News</div><div class="u">hnrss.org/frontpage</div></div><div class="del">⋯</div></div>
+      <div class="card feed"><div class="ic">🌠</div><div><div class="n">阮一峰的网络日志</div><div class="u">ruanyifeng.com/blog/atom.xml</div></div><div class="del">⋯</div></div>
+      <div class="card feed"><div class="ic">⚡</div><div><div class="n">少数派</div><div class="u">sspai.com/feed</div></div><div class="del">⋯</div></div>
+      <div class="note" style="padding:4px 2px;">广度层：用户自选、原样拉取。<br>与精选层（TrendRadar 筛选分析结果）互不干扰。</div>
+    </div>
+
+  </div>
+
+  <div class="tabbar">
+    <div class="tab on" data-t="dash"><div class="ico">📊</div>看板</div>
+    <div class="tab" data-t="rank"><div class="ico">🔥</div>热榜</div>
+    <div class="tab" data-t="src"><div class="ico">📡</div>信源</div>
+  </div>
+</div>
+
+<div class="note">
+  点底部 Tab 切换。蓝色徽标 = 数据来自 TrendRadar index.json（精选层）；绿色徽标 = APP 本地 rss.db（广度层）。<br>
+  看板吸收原 AI tab（五板块洞察卡片）；热榜 = V185 分类整合 + 信源筛选胶囊；信源 = V186 本地订阅管理。
+</div>
+
+<script>
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+  t.classList.add('on');
+  document.getElementById('pane-' + t.dataset.t).classList.add('active');
+  document.querySelector('.content').scrollTop = 0;
+}));
+</script>
+</body>
+</html>
