@@ -1,0 +1,1740 @@
+/* ============================================================
+   TrendRadar 报刊风主题 · 覆盖样式
+   配合 OpenResty sub_filter 注入：
+   sub_filter '</head>' '<link rel="stylesheet" href="/trendradar-custom.css?v=1"></head>';
+   依赖原页面真实类名，不改 DOM 结构；含亮色与夜间（dark-mode）两套主题。
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+/* ---------- 变量与全局基调 ---------- */
+body {
+  background:
+    repeating-linear-gradient(0deg, rgba(120,104,72,.028) 0 1px, transparent 1px 3px),
+    #f5f0e4 !important;
+  color: #1e1a13 !important;
+  font-family: 'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif !important;
+}
+
+body,
+.news-title, .news-link, .word-name, .section-name,
+.rss-section-title, .new-section-title, .standalone-section-title,
+.ai-section-title, .feed-name, .new-source-title {
+  --tr-serif: 'Noto Serif SC','Songti SC','SimSun',serif;
+  --tr-mono: 'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+}
+
+/* ---------- 顶部阅读进度条 ---------- */
+/* 隐藏的 metric-tooltip（visibility:hidden 仍占布局）会把 scrollWidth
+   撑出视口产生横向滚动。不用 html overflow:hidden（会把竖向滚动转移到
+   body，报头 sticky/定位行为被破坏——实测报头被顶出视口），
+   改用 overflow-x: clip：仅裁剪横向、不建立滚动容器、不动竖轴 */
+html { overflow-x: clip !important; }
+body { overflow-x: clip !important; }
+body .container {
+  background: #fbf7ec !important;
+  border-radius: 0 !important;
+  box-shadow: 0 10px 40px rgba(43,38,28,.12) !important;
+}
+/* 窄屏模式容器放开 600px 上限，内容区铺满（宽屏模式保持原版 1200px） */
+body:not(.wide-mode) .container {
+  max-width: 100% !important;
+}
+body .reading-progress {
+  background: #bf3b26 !important;
+  height: 3px !important;
+}
+
+/* ---------- 报头 header ---------- */
+body .header {
+  background: #fbf7ec !important;
+  background: linear-gradient(180deg, #fbf7ec 0%, #f6efdd 100%) !important;
+  color: #1e1a13 !important;
+  border-bottom: 2.5px solid #2b261c !important;
+  padding: 26px 22px 18px !important;
+  text-align: left !important;
+}
+
+/* 原版水印：保留鼠标跟随 mask 揭示特效（JS 在报头 mousemove 时写
+   inline mask-image 径向渐变）。注意：绝不能在此设 mask-image:none，
+   否则遮罩失效文字常显。默认 mask 为 circle 0px（隐藏），移入揭示 */
+body .header-watermark {
+  color: rgba(30,26,19,.14) !important;
+  font-family: 'Noto Serif SC','Songti SC',serif !important;
+  font-weight: 900 !important;
+}
+
+/* 主标题：衬线大字 + 朱砂点 */
+body .header-title {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 900 !important;
+  font-size: 34px !important;
+  letter-spacing: .08em !important;
+  text-align: center !important;
+  margin: 0 0 18px !important;
+  color: #1e1a13 !important;
+}
+
+/* 报头统计信息：规线上下夹住的数据行 */
+body .header-info {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  gap: 8px 16px !important;
+  border-top: 2.5px solid #2b261c !important;
+  border-bottom: 1px solid #2b261c !important;
+  padding: 10px 2px !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+body .info-item {
+  text-align: left !important;
+  padding: 0 4px !important;
+  border-radius: 0 !important;
+  opacity: 1 !important;
+}
+body .info-label {
+  color: #96907e !important;
+  font-size: 11px !important;
+  letter-spacing: .14em !important;
+  opacity: 1 !important;
+  margin-bottom: 2px !important;
+}
+body .info-value {
+  color: #1e1a13 !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+/* 报头底部数据源统计条：去渐变彩点，改铅灰 */
+body .header-sources-bar {
+  border-top: 1px solid #d3c9b2 !important;
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+}
+body .source-card-label {
+  color: #5e5747 !important;
+  opacity: 1 !important;
+  font-size: 11.5px !important;
+}
+body .source-card-value {
+  color: #1e1a13 !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .source-card-sub { color: #96907e !important; opacity: 1 !important; }
+body .dot-hotlist  { background: #bf3b26 !important; }
+body .dot-rss      { background: #2b261c !important; }
+body .dot-search   { background: #96907e !important; }
+body .dot-new      { background: #91291a !important; }
+body .dot-standalone { background: #5e5747 !important; }
+body .dot-ai       { background: #bf3b26 !important; }
+
+/* 报头右上角工具按钮：铅黑描边风格 */
+body .save-buttons button,
+body .toggle-wide-btn, body .toggle-dark-btn,
+body .save-btn, body .save-dropdown-trigger {
+  background: #fbf7ec !important;
+  color: #5e5747 !important;
+  border: 1px solid #96907e !important;
+  box-shadow: none !important;
+}
+/* 导出按钮原版 padding 10px 18px 偏宽，收窄；
+   ≤480px 原版设 save-btn-group flex:1 + save-btn width:100% 拉满，
+   max-width 只能"截断"仍偏宽——须取消拉伸回到内容宽（见下方 640px 块） */
+body .save-btn { padding: 10px 12px !important; }
+body .save-buttons button:hover {
+  color: #bf3b26 !important;
+  border-color: #bf3b26 !important;
+}
+body .save-dropdown-menu {
+  background: #fbf7ec !important;
+  border: 1px solid #96907e !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.12) !important;
+}
+body .save-dropdown-item { color: #3a352b !important; }
+
+/* ---------- 通用栏目分隔（四大数据区） ---------- */
+body .section-divider {
+  margin-top: 46px !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+}
+/* 栏目头统一做成「编号块 + 衬线标题 + 延伸规线」：
+   借助 ::before 放栏目编号，::after 放延伸线 */
+body .section-divider > [class$="-section-header"],
+body .section-divider > [class$="-header"] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  border-bottom: 1px solid #d3c9b2 !important;
+  padding-bottom: 10px !important;
+  margin-bottom: 18px !important;
+}
+body .new-section-title,
+body .rss-section-title,
+body .standalone-section-title,
+body .ai-section-title {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 700 !important;
+  font-size: 21px !important;
+  letter-spacing: .08em !important;
+  color: #1e1a13 !important;
+}
+
+/* 图标徽章：白底红框铅印 */
+body .section-icon-badge {
+  background: #fbf7ec !important;
+  color: #bf3b26 !important;
+  border: 1.5px solid #bf3b26 !important;
+  border-radius: 2px !important;
+  box-shadow: 2px 2px 0 rgba(43,38,28,.8) !important;
+}
+body .ai-section-badge {
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+
+/* 计数 pill / 数量徽标 */
+body .section-count-pill, body .rss-section-count,
+body .standalone-section-count, body .feed-count {
+  background: transparent !important;
+  color: #96907e !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  font-weight: 500 !important;
+}
+
+/* ---------- 关键词筛选 tab 条 ---------- */
+body .tab-bar-wrapper { background: transparent !important; box-shadow: none !important; }
+body .tab-btn {
+  background: #fbf7ec !important;
+  color: #5e5747 !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+}
+body .tab-btn .tab-count {
+  background: transparent !important;
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .tab-btn:hover { border-color: #bf3b26 !important; color: #bf3b26 !important; }
+body .tab-btn.active {
+  background: #1e1a13 !important;
+  color: #f5f0e4 !important;
+  border-color: #1e1a13 !important;
+}
+body .tab-btn.active .tab-count { color: #f5f0e4 !important; opacity: .7 !important; }
+
+/* ---------- 关键词分组卡 ---------- */
+body .word-group {
+  background: #fbf7ec !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.07) !important;
+  margin-bottom: 24px !important;
+}
+body .word-header {
+  border-bottom: 2px solid #2b261c !important;
+  padding: 13px 18px !important;
+  background: transparent !important;
+}
+body .word-name {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 700 !important;
+  font-size: 20px !important;
+  color: #1e1a13 !important;
+  letter-spacing: .04em !important;
+}
+body .word-index { color: #96907e !important; font-family: 'IBM Plex Mono',Consolas,monospace !important; }
+body .word-count { color: #bf3b26 !important; font-family: 'IBM Plex Mono',Consolas,monospace !important; }
+body .word-count.hot { color: #bf3b26 !important; }
+
+/* 新闻行 */
+body .news-item {
+  border-bottom: 1px dashed #d3c9b2 !important;
+  border-radius: 0 !important;
+  padding: 12px 18px !important;
+  background: transparent !important;
+}
+body .news-item:last-child { border-bottom: none !important; }
+body .news-item:hover { background: rgba(191,59,38,.035) !important; }
+body .news-number {
+  background: #fff9 !important;
+  border: 1px solid #d3c9b2 !important;
+  color: #5e5747 !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  font-weight: 600 !important;
+}
+/* 原版 rank 徽章：红/淡红/灰 三档 */
+body .rank-num {
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  background: #fff9 !important;
+  border: 1px solid #d3c9b2 !important;
+  color: #5e5747 !important;
+  border-radius: 2px !important;
+}
+body .rank-num.top {
+  background: #bf3b26 !important;
+  border-color: #bf3b26 !important;
+  color: #fdf6ec !important;
+}
+body .source-name { color: #5e5747 !important; font-weight: 600 !important; }
+body .source-name::before {
+  content: "";
+  display: inline-block;
+  width: 5px; height: 5px;
+  background: #bf3b26;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 1.5px;
+}
+body .time-info, body .count-info {
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .news-title { font-size: 15.5px !important; }
+body .news-title, body .news-link {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 600 !important;
+  color: #1e1a13 !important;
+}
+body .news-link {
+  text-decoration: none !important;
+  background-image: linear-gradient(#d3c9b2,#d3c9b2) !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 1px !important;
+  background-position: 0 100% !important;
+  transition: color .2s, background-size .2s !important;
+}
+body .news-link:hover {
+  color: #91291a !important;
+  background-image: linear-gradient(#bf3b26,#bf3b26) !important;
+  background-size: 100% 2px !important;
+  text-decoration: none !important;
+}
+body .rank-spark-hint { color: #bf3b26 !important; }
+
+/* ---------- 新增热点 / 独立展示 的分组卡（RSS feed-group 不在此列，见第七轮半） ---------- */
+body .new-source-group,
+body .standalone-group, body .ai-block {
+  background: #fbf7ec !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.07) !important;
+}
+body .new-source-title, body .feed-name,
+body .standalone-name, body .feed-header {
+  color: #1e1a13 !important;
+}
+body .new-item-number {
+  background: transparent !important;
+  color: #bf3b26 !important;
+  border: 1px solid rgba(191,59,38,.4) !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .new-item-rank {
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .new-item-title, body .rss-item-title, body .standalone-title {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 600 !important;
+  color: #1e1a13 !important;
+}
+body .standalone-type-pill {
+  background: transparent !important;
+  border: 1px solid #d3c9b2 !important;
+  color: #5e5747 !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+}
+body .standalone-count, body .new-source-count {
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .group-dot.dot-rss       { background: #2b261c !important; }
+body .group-dot.dot-search    { background: #96907e !important; }
+body .group-dot.dot-standalone{ background: #5e5747 !important; }
+body .group-dot.dot-new       { background: #bf3b26 !important; }
+
+/* ---------- AI 按语块 ---------- */
+body .ai-block {
+  position: relative !important;
+  padding-left: 24px !important;
+}
+body .ai-block::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: #bf3b26;
+}
+body .ai-block-head { border-bottom: 1px solid #d3c9b2 !important; }
+body .ai-block-title {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  color: #1e1a13 !important;
+}
+body .ai-block-icon-wrap {
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+  border-radius: 2px !important;
+}
+body .ai-block-content {
+  color: #3a352b !important;
+  font-size: 14px !important;
+  line-height: 1.85 !important;
+}
+body .ai-block-copy-btn { color: #96907e !important; }
+body .ai-block-copy-btn:hover { color: #bf3b26 !important; }
+
+/* ---------- 页脚 ---------- */
+body .footer {
+  background: transparent !important;
+  border-top: 2.5px solid #2b261c !important;
+  border-radius: 0 !important;
+  margin-top: 40px !important;
+  padding: 16px 4px !important;
+}
+body .footer-content { color: #96907e !important; font-size: 12px !important; }
+body .project-name { color: #bf3b26 !important; font-weight: 700 !important; }
+body .footer-link {
+  color: #5e5747 !important;
+  text-decoration: none !important;
+  border-bottom: 1px solid #d3c9b2 !important;
+}
+body .footer-link:hover { color: #bf3b26 !important; }
+
+/* ---------- 排名轨迹弹层（点击排名数字出现） ---------- */
+body .rank-popover {
+  background: #fbf7ec !important;
+  border: 1px solid #2b261c !important;
+  color: #1e1a13 !important;
+  box-shadow: 6px 6px 0 rgba(43,38,28,.14) !important;
+  border-radius: 0 !important;
+}
+
+/* ---------- 提示 tooltip ---------- */
+body .metric-tooltip {
+  background: #1e1a13 !important;
+  color: #f5f0e4 !important;
+  border-radius: 2px !important;
+}
+body .metric-tooltip .tip-foot { color: #96907e !important; }
+body .metric-tooltip .tip-dot { background: #bf3b26 !important; }
+
+/* ============================================================
+   第二轮补漏（线上审查发现的 12 处原版风格残留）
+   ============================================================ */
+
+/* ---------- 顶部栏目导航条 ---------- */
+body .section-nav-track {
+  background: #fbf7ec !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body .section-nav-indicator {
+  background: #bf3b26 !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+body .section-nav-btn {
+  color: #5e5747 !important;
+  font-family: 'Noto Sans SC','PingFang SC',sans-serif !important;
+}
+body .section-nav-btn:hover { color: #bf3b26 !important; }
+body .section-nav-btn.active { color: #fdf6ec !important; }
+body .nav-pill-count {
+  background: transparent !important;
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .section-nav-btn.active .nav-pill-count { color: #fdf6ec !important; opacity: .75 !important; }
+
+/* ---------- RSS 区：组内白色小卡 ---------- */
+body .rss-item {
+  background: #fbf7ec !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body .rss-item .news-link,
+body .rss-item-title, body .rss-item a {
+  color: #1e1a13 !important;
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  font-weight: 600 !important;
+}
+body .rss-item .rss-item-meta, body .rss-item time, body .rss-item .rss-date {
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+
+/* ---------- AI 大区容器（slate 渐变残留） ---------- */
+/* 原版容器自带 padding 22px 24px + 1px 边框 + 圆角底色，形成
+   「框中框」双层缩进；其他栏目（热榜/RSS/独立展示）均为裸容器，
+   这里一并对齐：去掉容器 padding/border，网格不再额外缩进 */
+body #region-ai_analysis, body .ai-section {
+  background: transparent !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border: none !important;
+}
+/* 仅补左右呼吸边距；不可用 padding 简写（会覆盖通用栏目头的
+   padding-bottom:10px 规线间距） */
+body .ai-section .ai-section-header { padding-left: 2px; padding-right: 2px; }
+
+/* ---------- 排名趋势徽章（trend-up/down） ---------- */
+body .trend-badge {
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .trend-badge.trend-up, body .trend-badge.up {
+  background: var(--vermilion-wash, #f3e3dc) !important;
+  color: #bf3b26 !important;
+  border: 1px solid rgba(191,59,38,.35) !important;
+}
+body .trend-badge.trend-down, body .trend-badge.down {
+  background: #fbf7ec !important;
+  color: #5e5747 !important;
+  border: 1px solid #d3c9b2 !important;
+}
+
+/* ---------- FAB 悬浮工具面板 ---------- */
+body .fab-panel {
+  background: #1e1a13 !important;
+  border: 1px solid #2b261c !important;
+  border-radius: 2px !important;
+  box-shadow: 6px 6px 0 rgba(43,38,28,.18) !important;
+  color: #f5f0e4 !important;
+}
+body .fab-kbd, body .tip-badge {
+  background: rgba(245,240,228,.12) !important;
+  color: #f5f0e4 !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .fab-hint-pill {
+  background: #fbf7ec !important;
+  color: #bf3b26 !important;
+  border: 1px solid rgba(191,59,38,.4) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 搜索框 ---------- */
+body .search-input {
+  background: #fbf7ec !important;
+  color: #1e1a13 !important;
+  border: 1px solid #96907e !important;
+  border-radius: 2px !important;
+  font-family: 'Noto Sans SC','PingFang SC',sans-serif !important;
+}
+body .search-input::placeholder { color: #96907e !important; }
+body .search-input:focus { border-color: #bf3b26 !important; outline: none !important; }
+body .search-clear-btn {
+  background: transparent !important;
+  color: #96907e !important;
+  border-radius: 2px !important;
+}
+body .search-clear-btn:hover { color: #bf3b26 !important; }
+body .search-kbd {
+  background: #fbf7ec !important;
+  color: #5e5747 !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 各类复制按钮 ---------- */
+body .ai-copy-all-btn, body .card-copy-btn, body .ai-block-copy-btn {
+  background: #fbf7ec !important;
+  color: #5e5747 !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 2px !important;
+  font-family: 'Noto Sans SC','PingFang SC',sans-serif !important;
+  box-shadow: none !important;
+}
+body .ai-copy-all-btn:hover, body .card-copy-btn:hover {
+  color: #bf3b26 !important;
+  border-color: #bf3b26 !important;
+}
+
+/* ---------- 全局字体兜底：按钮/tab 等残留 Arial 的元素 ---------- */
+body button, body .tab-btn, body .save-btn,
+body .save-dropdown-item, body .save-dropdown-trigger {
+  font-family: 'Noto Sans SC','PingFang SC',sans-serif !important;
+}
+
+/* ---------- 第三轮：复验发现的最后两处紫色残留 ---------- */
+body .tab-scroll-indicator {
+  background: #bf3b26 !important;
+  box-shadow: none !important;
+}
+body .ai-section-badge {
+  border-color: rgba(191,59,38,.4) !important;
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+
+/* ============================================================
+   第四轮：hover / 弹层交互修复（用户截图反馈 5 项）
+   ============================================================ */
+
+/* (1) 报头 tooltip：解除容器裁剪风险 + 完全接管弹层配色 */
+body .container { overflow: visible !important; }
+body .metric-tooltip {
+  background: #1e1a13 !important;
+  border: 1px solid #3a352b !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 6px 6px 0 rgba(43,38,28,.22) !important;
+}
+body .metric-tooltip .tip-header {
+  color: #f5f0e4 !important;
+  border-bottom-color: rgba(245,240,228,.15) !important;
+}
+body .metric-tooltip .tip-line { color: #c9c2b2 !important; }
+body .metric-tooltip .tip-line-val { color: #fdf6ec !important; }
+body .metric-tooltip .tip-foot { color: #96907e !important; }
+body .metric-tooltip .tip-dot { background: #bf3b26 !important; }
+/* tooltip 内联 style 的琥珀/靛紫圆点全部压成朱砂红 */
+body .metric-tooltip span[style*="background"] { background: #bf3b26 !important; }
+/* hover 触发区的白紫高亮改为纸面暖色 */
+body .metric-interactive:hover,
+body .metric-interactive:focus-within,
+body .metric-interactive.tip-open {
+  background: rgba(191,59,38,.06) !important;
+  border-radius: 2px !important;
+}
+body .source-card-inner.metric-clickable:hover,
+body .source-card-inner.metric-clickable:focus-within,
+body .source-card-inner.tip-open {
+  background: rgba(191,59,38,.06) !important;
+  border-radius: 2px !important;
+}
+body .metric-interactive:hover .metric-value-hint { color: #bf3b26 !important; }
+
+/* (2) 导出下拉菜单：不透明实底 + 干掉毛玻璃 */
+body .save-dropdown-menu {
+  background: #fbf7ec !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #2b261c !important;
+  border-radius: 0 !important;
+  box-shadow: 6px 6px 0 rgba(43,38,28,.18) !important;
+}
+/* 移动端菜单与统计区叠印：save-buttons 恒定提层（z:100 > 统计区 z:30） */
+@media (max-width: 640px) {
+  /* 导出按钮：原版 ≤480px 用 save-btn-group flex:1 + width:100%
+     把按钮拉满剩余宽度，比 PC 内容自适应宽得多——取消拉伸回内容宽；
+     原版移动端 justify-content:center 居中也改掉，统一靠右 */
+  body .save-btn-group { flex: 0 0 auto !important; }
+  body .save-btn { width: auto !important; }
+  body .save-buttons {
+    position: relative !important;
+    z-index: 100 !important;
+    justify-content: flex-end !important;
+    /* position 由 absolute 改 relative 后，原版基础规则的 top/right
+       残留生效并被重新解释为"相对正常位置的偏移"（right:16px→左推
+       16px、top:16px→下压16px），必须归零才能完全靠右贴齐 */
+    top: 0 !important;
+    right: 0 !important;
+  }
+  body .save-dropdown-menu,
+  body .save-dropdown-item { background: #fbf7ec !important; }
+}
+body .save-btn-group:hover .save-dropdown-menu,
+body .save-btn-group:focus-within .save-dropdown-menu {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body .save-dropdown-item {
+  background: transparent !important;
+  color: #3a352b !important;
+  border-radius: 0 !important;
+}
+body .save-dropdown-item:hover {
+  background: rgba(191,59,38,.08) !important;
+  color: #bf3b26 !important;
+}
+body .save-btn:hover, body .save-dropdown-trigger:hover,
+body .toggle-wide-btn:hover, body .toggle-dark-btn:hover {
+  background: rgba(191,59,38,.08) !important;
+  color: #bf3b26 !important;
+}
+
+/* (3)(4) 卡片行 hover：统一暖色 + 消除负边距错位 */
+body .standalone-group .news-item,
+body .standalone-group .news-item:hover {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  border-radius: 0 !important;
+}
+body .standalone-group .news-item:hover,
+body .new-item:hover,
+body .news-item:hover,
+body .search-item:hover {
+  background-color: rgba(191,59,38,.05) !important;
+}
+/* hover 时序号圆徽的原版靛紫高亮 → 朱砂 */
+body .news-item:hover .news-number,
+body .search-item:hover .news-number {
+  background: #f3e3dc !important;
+  color: #bf3b26 !important;
+  border: 1px solid rgba(191,59,38,.35) !important;
+}
+
+/* (5) 分类标题 hover 负边距导致规线溢出卡片 */
+body .word-header.collapsible:hover {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  background: rgba(191,59,38,.04) !important;
+  border-radius: 0 !important;
+  padding: 13px 18px !important; /* 与我们基础态一致，避免 hover 跳宽 */
+}
+/* RSS 链接 hover 原版是绿色 → 朱砂 */
+body .rss-link, body .rss-item a { color: #1e1a13 !important; }
+body .rss-link:hover, body .rss-item a:hover {
+  color: #91291a !important;
+  text-decoration: none !important;
+  background-image: linear-gradient(#bf3b26,#bf3b26) !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 2px !important;
+  background-position: 0 100% !important;
+}
+/* 排名胶囊点击态的原版紫圈 → 朱砂 */
+body .rank-trigger[data-rank-timeline]:hover,
+body .rank-trigger[data-rank-timeline]:focus-visible,
+body .rank-trigger[data-rank-timeline].popover-active {
+  background: rgba(191,59,38,.08) !important;
+  box-shadow: 0 0 0 1px rgba(191,59,38,.25) !important;
+}
+/* FAB 帮助按钮紫底 → 墨色 */
+body .fab-help, body .fab-help-wrap.open .fab-help, body .fab-help-wrap.pinned .fab-help {
+  background: #1e1a13 !important;
+  color: #f5f0e4 !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.18) !important;
+  border-radius: 2px !important;
+}
+/* 阅读进度条渐变紫 → 朱砂 */
+body .reading-progress {
+  background: #bf3b26 !important;
+  background-image: none !important;
+}
+/* email-toc 圆点紫 → 红 */
+body .email-toc-dot { background: #bf3b26 !important; }
+
+/* ============================================================
+   第五轮：徽章可读性 + 行距修复（用户截图反馈 2 项）
+   ============================================================ */
+
+/* (1) 排名徽章变体加固：原版 .rank-num.high/.top (0,2,0) 优先级高于
+      我们 body .rank-num (0,1,1)，橙/红圆底残留 + 灰字 = 数字看不清。
+      全部压成「朱砂底 + 米白字」或「米底描边」，保证对比度 */
+body .rank-num.high,
+body .rank-num.top {
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+  border: none !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+/* 新增热点区排名胶囊（原版灰底 #64748b / top 红底 + 我们的灰字 = 看不清） */
+body .new-item-rank,
+body .new-item-rank.top {
+  background: #f3e3dc !important;
+  color: #91291a !important;
+  border: 1px solid rgba(191,59,38,.35) !important;
+  border-radius: 2px !important;
+  font-weight: 700 !important;
+}
+
+/* (2) 关键词卡新闻行 margin-bottom 去除：行间距统一由 padding+虚线承担 */
+body .news-item {
+  margin-bottom: 0 !important;
+  margin-top: 0 !important;
+}
+
+/* ============================================================
+   第六轮：排名轨迹弹层 rank-popover 报刊风接管（用户截图反馈）
+   ============================================================ */
+
+/* 弹层本体：墨色印刷底（替代原版半透明蓝黑+毛玻璃） */
+body .rank-popover {
+  background: #1e1a13 !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #3a352b !important;
+  border-radius: 2px !important;
+  box-shadow: 6px 6px 0 rgba(43,38,28,.22) !important;
+  color: #f5f0e4 !important;
+}
+
+/* 头部：标题米白 / 源名灰褐 / 分隔线暗 */
+body .rank-popover-title { color: #fdf6ec !important; }
+body .rank-popover-source { color: #96907e !important; }
+body .rank-popover-head { border-bottom-color: rgba(245,240,228,.15) !important; }
+
+/* 变化胶囊：升=朱砂底米白字 / 降=米底灰字 / 平=暗米底 / 单点=米底 */
+body .rank-delta-pill.up {
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+}
+body .rank-delta-pill.down {
+  background: rgba(245,240,228,.12) !important;
+  color: #c9c2b2 !important;
+}
+body .rank-delta-pill.flat {
+  background: rgba(245,240,228,.08) !important;
+  color: #96907e !important;
+}
+body .rank-delta-pill.single {
+  background: rgba(245,240,228,.12) !important;
+  color: #f5f0e4 !important;
+}
+
+/* 折线图容器：暗纸面 */
+body .rank-chart-wrap {
+  background: rgba(245,240,228,.06) !important;
+  border: 1px solid rgba(245,240,228,.12) !important;
+  border-radius: 0 !important;
+}
+
+/* 时间点行：默认行米字；最新行红底反白 */
+body .rank-point-row { background: rgba(245,240,228,.05) !important; border-radius: 2px !important; }
+body .rank-point-row.is-latest {
+  background: #bf3b26 !important;
+  border: 1px solid rgba(253,246,236,.35) !important;
+}
+body .rank-point-row.is-latest .rank-point-time,
+body .rank-point-row.is-latest .rank-point-rank { color: #fdf6ec !important; }
+body .rank-point-row.is-latest .rank-point-dot { background: #fdf6ec !important; }
+
+/* 行内元素配色 */
+body .rank-point-dot { background: #bf3b26 !important; }
+body .rank-point-dot.top { background: #e8b4a5 !important; }
+body .rank-point-dot.off { background: transparent !important; border-color: #96907e !important; }
+body .rank-point-time { color: #c9c2b2 !important; }
+body .rank-point-rank { color: #fdf6ec !important; }
+body .rank-point-rank.off { color: #96907e !important; }
+body .rank-point-diff.up { color: #e8957f !important; }
+body .rank-point-diff.down { color: #96907e !important; }
+body .rank-point-diff.flat { color: #96907e !important; }
+body .rank-point-diff.tag { color: #e8b4a5 !important; }
+
+/* 底注与关闭按钮 */
+body .rank-popover-foot { color: #96907e !important; border-top-color: rgba(245,240,228,.1) !important; }
+body .rank-popover-close { background: rgba(245,240,228,.14) !important; color: #c9c2b2 !important; }
+body .rank-popover-close:hover { background: rgba(245,240,228,.28) !important; color: #fdf6ec !important; }
+
+/* 触发徽章 hover 高亮统一朱砂（原版靛紫） */
+body .rank-trigger[data-rank-timeline]:hover .rank-spark-hint,
+body .rank-trigger[data-rank-timeline]:focus-visible .rank-spark-hint,
+body .rank-trigger[data-rank-timeline].popover-active .rank-spark-hint {
+  color: #bf3b26 !important;
+}
+
+/* ============================================================
+   第七轮：RSS 订阅区报刊风精修（用户截图反馈）
+   ============================================================ */
+
+/* 区块标题行 */
+body .rss-section-title {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  color: #1e1a13 !important;
+  font-weight: 700 !important;
+}
+body .rss-section-count,
+body .feed-count {
+  background: #f3e3dc !important;
+  color: #91291a !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+body .section-icon-badge.badge-rss {
+  background: #f3e3dc !important;
+  color: #bf3b26 !important;
+  border-radius: 2px !important;
+}
+
+/* feed 头：衬线刊名 + 暖色规线（替代原版冷灰 #e2e8f0） */
+body .feed-name {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+  color: #1e1a13 !important;
+  font-weight: 700 !important;
+}
+body .feed-name-wrap .group-dot.dot-rss { background: #bf3b26 !important; }
+body .feed-header { border-bottom-color: #d3c9b2 !important; }
+
+/* 来源标签 "Hacker News"：翡翠绿 → 米底朱砂字 */
+body .rss-author {
+  background: #f3e3dc !important;
+  color: #91291a !important;
+  border: 1px solid rgba(191,59,38,.3) !important;
+  border-radius: 2px !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+  font-weight: 600 !important;
+}
+
+/* 时间戳：slate 灰蓝 → 灰褐等宽 */
+body .rss-time {
+  color: #96907e !important;
+  font-family: 'IBM Plex Mono',Consolas,monospace !important;
+}
+
+/* 条目：衬线标题 + 暖色 hover（替代原版绿色系 hover 光效） */
+body .rss-title, body .rss-link {
+  font-family: 'Noto Serif SC','Songti SC','SimSun',serif !important;
+}
+body .rss-summary { color: #5e5747 !important; }
+body .rss-item {
+  transition: none !important;
+}
+body .rss-item:hover {
+  transform: none !important;
+  border-color: rgba(191,59,38,.45) !important;
+  box-shadow: 3px 3px 0 rgba(43,38,28,.12) !important;
+}
+/* 外链箭头：灰 → 灰褐，hover 朱砂（原版绿） */
+body .card-ext-icon { color: #96907e !important; }
+body .rss-item:hover .card-ext-icon {
+  color: #bf3b26 !important;
+  transform: translate(1.5px,-1.5px) !important;
+}
+/* 复制按钮 copied 态：绿 → 朱砂 */
+body .card-copy-btn.copied, body .ai-block-copy-btn.copied {
+  color: #bf3b26 !important;
+  background: #f3e3dc !important;
+  border-color: rgba(191,59,38,.35) !important;
+}
+
+/* ============================================================
+   第七轮半：RSS 区拍平双层框（用户反馈"框嵌套框、边距不对劲"）
+   结构：feed-group = 唯一栏目框；rss-item 无框排版 + 虚线分隔
+   ============================================================ */
+
+/* feed-group 成为唯一外框（原第一轮规则已移除，这里重建并调匀内距） */
+body .feed-group {
+  background: #fbf7ec !important;
+  border: 1px solid #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.07) !important;
+  padding: 4px 20px 8px 20px !important;
+  margin-bottom: 0 !important;
+}
+
+/* 刊名行：框内顶部，规线为内部分隔 */
+body .feed-header {
+  margin: 0 -20px 0 -20px !important;
+  padding: 12px 20px 10px 20px !important;
+  border-bottom: 1px solid #d3c9b2 !important;
+}
+
+/* 条目：去框去底色，转"分类广告"式排版 */
+body .rss-item {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px dashed #d3c9b2 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 11px 0 10px 0 !important;
+  margin-bottom: 0 !important;
+}
+body .rss-item:last-child {
+  border-bottom: none !important;
+  padding-bottom: 4px !important;
+}
+body .rss-item:hover {
+  background: rgba(191,59,38,.045) !important;
+  border-color: rgba(191,59,38,.3) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+/* hover 时机身左右贯通到框边（负边距对齐 padding） */
+body .rss-item:hover {
+  margin-left: -20px !important;
+  margin-right: -20px !important;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+}
+
+/* meta 行与标题间距收紧 */
+body .rss-meta { margin-bottom: 5px !important; }
+body .rss-title { font-size: 15px !important; line-height: 1.5 !important; }
+
+/* ============================================================
+   第八轮：报头标题彩色渐变 + 独立展示单组全宽（用户反馈 2 项）
+   ============================================================ */
+
+/* (1) 报头标题：45 度渐变文字（无绿版：朱砂→琥珀→金→玫红→紫→靛蓝） */
+body .header-title {
+  background: linear-gradient(45deg,
+    #bf3b26 0%,
+    #d97706 22%,
+    #ca8a04 42%,
+    #be185d 62%,
+    #7c3aed 80%,
+    #4338ca 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* (2) 独立展示区：宽屏两列网格下仅剩一个可见组时切单列全宽
+      注意不能用 :only-of-type（按标签名计数，隐藏组仍在 DOM），
+      改用兄弟组合器：「不存在 某个可见组 之后还有另一个可见组」 */
+body.wide-mode .standalone-groups-grid:not(:has(> .standalone-group:not([style*="display: none"]) ~ .standalone-group:not([style*="display: none"]))) {
+  grid-template-columns: 1fr !important;
+}
+/* 同理处理联网搜索区（结构相同） */
+body.wide-mode .search-topics-grid:not(:has(> .search-topic-group:not([style*="display: none"]) ~ .search-topic-group:not([style*="display: none"]))) {
+  grid-template-columns: 1fr !important;
+}
+
+/* ============================================================
+   第九轮：FAB 悬浮坞整体重做（用户反馈右下角被改坏）
+   此前问题：fab-help 被做成墨色方块+硬投影，塞在原版白色胶囊里，
+   方圆冲突、投影戳出胶囊边缘。
+   方案：dock 整体改墨色胶囊，按钮全部恢复圆形幽灵态。
+   ============================================================ */
+
+/* 墨色胶囊坞（替代原版白色毛玻璃胶囊） */
+body .fab-dock {
+  background: #1e1a13 !important;
+  border: 1px solid #3a352b !important;
+  border-radius: 999px !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.2) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body .fab-dock:hover {
+  border-color: rgba(191,59,38,.45) !important;
+  box-shadow: 4px 4px 0 rgba(43,38,28,.2) !important;
+}
+/* 按钮：圆形幽灵态，米色图标 */
+body .fab-btn {
+  background: transparent !important;
+  color: #f5f0e4 !important;
+  border-radius: 50% !important;
+}
+body .fab-btn:hover {
+  background: rgba(245,240,228,.14) !important;
+  color: #fdf6ec !important;
+}
+/* 帮助按钮：撤销第四轮的墨色方块+硬投影，恢复圆形；
+   open/pinned 态用朱砂高亮 */
+body .fab-help,
+body .fab-help-wrap.open .fab-help,
+body .fab-help-wrap.pinned .fab-help {
+  background: transparent !important;
+  color: #f5f0e4 !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+}
+body .fab-help-wrap.open .fab-help,
+body .fab-help-wrap.pinned .fab-help {
+  background: #bf3b26 !important;
+  color: #fdf6ec !important;
+}
+/* 阅读进度环：靛紫 → 朱砂 */
+body .fab-progress-track { stroke: rgba(245,240,228,.16) !important; }
+body .fab-progress-arc { stroke: #bf3b26 !important; }
+/* 分割线 */
+body .fab-divider { background: rgba(245,240,228,.16) !important; }
+
+/* ============================================================
+   第十轮：吸顶 tab 修复（用户反馈 2 项）
+   ① 第一轮误设 .tab-bar-wrapper 透明 → 吸顶时下层内容透出
+   ② tab-count 徽标等宽字体基线偏移，无居中约束
+   ============================================================ */
+
+/* ① 吸顶 tab 条：不透明纸底 + 墨色规线（吸顶时遮住下层滚动内容） */
+body .tab-bar-wrapper {
+  background: #fbf7ec !important;
+  border-bottom: 2px solid #2b261c !important;
+}
+body.wide-mode .tab-bar-wrapper { background: #fbf7ec !important; }
+/* 内层 .tab-bar 原版 padding 上8下12（给滚动指示条留位），不对称——统一 10px */
+body .tab-bar { padding: 10px 0 !important; }
+
+/* ‹ › 是文字字形，在字体 em 盒里天然偏上（中文字体降部大，
+   字形随基线上浮 1~2px），与胶囊文字怎么调都对不齐。
+   改用纯 CSS 折线绘制：::before 方块转 45° 露出两边框成箭头，
+   在 flex 容器内几何居中，不依赖字体度量；currentColor 保留 hover 变色 */
+body .tab-arrow { font-size: 0 !important; }
+body .tab-arrow::before {
+  content: "" !important;
+  display: block !important;
+  width: 7px !important;
+  height: 7px !important;
+  border-top: 1.6px solid currentColor !important;
+  border-right: 1.6px solid currentColor !important;
+}
+body .tab-arrow-left::before  { transform: rotate(-135deg) !important; }
+body .tab-arrow-right::before { transform: rotate(45deg) !important; }
+
+/* ② 数字徽标：inline-flex 垂直居中 + 等宽数字，修基线偏移 */
+body .tab-btn .tab-count {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  min-height: 16px !important;
+  padding: 2px 6px !important;
+  margin-left: 2px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+/* 栏目导航的计数胶囊同样加固 */
+body .nav-pill-count {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ============================================================
+   第十二轮：独立展示区 tab 吸顶 + 箭头同行修复
+   结构差异：热榜 tab 条有 .tab-bar-wrapper（flex，箭头同行）；
+   独立展示区 .standalone-tab-bar 无 wrapper，initTabScroll 把
+   .tab-arrow 插成 section 的子节点（header 后、bar 前/后），
+   块级布局导致箭头各占一行（用户截图 bug）
+   方案：section 转 flex-wrap，header/网格各占整行，
+   箭头+tab 条收进同一行；三者均 sticky top:0，吸顶时整行固定
+   ============================================================ */
+/* 区块转 flex 让 header/tab条/箭头/网格同行排列。
+   display 绝不能加 !important：顶部导航切换视图（点 AI 分析等）
+   靠 inline style.display='none' 隐藏区块，!important 会压过 inline
+   导致独立展示区永远无法隐藏（残留显示 bug 根因）。
+   原版无其他规则竞争 .standalone-section 的 display，可安全省略 */
+body .standalone-section {
+  display: flex;
+  flex-wrap: wrap;
+}
+/* 区块头与内容网格各占整行（flex-basis 100% 且不许收缩，
+   否则 0 基准的 tab 条会挤进 header 行宽归零） */
+body .standalone-section-header { flex: 0 0 100% !important; }
+/* 间距从 bar 的 margin-bottom 移到网格 margin-top：margin-bottom 会
+   计入 flex 行 cross 尺寸（59+18=77px），把 stretch 的箭头拉长 18px，
+   底线比 bar 低一截、规线断裂（本轮 bug 根因） */
+body .standalone-section .standalone-groups-grid {
+  flex: 0 0 100% !important;
+  margin-top: 18px !important;
+}
+
+/* tab 条：basis 预留两个箭头的真实宽度(56px)，吸顶纸底 + 墨色规线。
+   箭头占真实 28px 宽（不用负 margin！负 margin 会把箭头外尺寸变 0，
+   flex 换行算法认为 0 宽可塞进任意一行，滚动后左箭头显示瞬间会被
+   塞到区块头行的末尾，渲染在 tab 行上方右缘——用户截图 bug 根因）。
+   la 隐藏(display:none)时自由空间 28px 全给 bar(grow) ，ra 仍贴右缘；
+   都隐藏时 bar 独占整行。 */
+body .standalone-tab-bar {
+  flex: 1 1 calc(100% - 56px) !important;
+  min-width: 0 !important;
+  margin-bottom: 0 !important;
+  /* 原版 padding 上8下12（给滚动指示条留位），视觉不对称——统一 10px */
+  padding: 10px 0 !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+  background: #fbf7ec !important;
+  border-bottom: 2px solid #2b261c !important;
+  /* bar 自带 mask-image 边缘渐隐会连纸底一起淡化（吸顶后下层透出），
+     去掉 mask 保证吸顶背景不透明 */
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+/* 箭头：与 bar 同行的真实列，stretch 对齐行高，规线连续；
+   显式 stretch——Chrome 对 sticky 项的 auto 拉伸不生效 */
+body .standalone-section > .tab-arrow {
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 11 !important;
+  background: #fbf7ec !important;
+  border-bottom: 2px solid #2b261c !important;
+  color: #96907e !important;
+}
+body .standalone-section > .tab-arrow:hover { color: #bf3b26 !important; }
+
+/* 滚动进度指示条被 JS 追加到 section 末尾（absolute 落在区块最底部，
+   位置错误且无法跟随吸顶行），隐藏之；tab 条边缘渐隐可感知滚动 */
+body .standalone-section > .tab-scroll-indicator { display: none !important; }
+
+/* ============================================================
+   第十一轮：移动端最小修复（仅针对 FAB 提示面板出屏）
+   注意：不对 .metric-tooltip 做定位改造（此前全宽钳制导致
+   tooltip 在列表项父容器内拉伸错位，已回退原版定位行为）
+   ============================================================ */
+@media (max-width: 640px) {
+  /* 快捷操作按钮（?）在移动端无意义：面板内容以键盘快捷键为主，
+     手机无键盘；且面板出屏/空内容问题反复出现——整个按钮直接隐藏 */
+  body .fab-help-wrap { display: none !important; }
+  /* 快捷按钮隐藏后，其上方的分隔线失去意义，一并隐藏 */
+  body .fab-divider { display: none !important; }
+  /* 隐藏快捷按钮后，坞体（白底胶囊壳）在未滚动时只剩 ~10px 空壳
+     （返回顶部按钮 max-height:0 折叠未展开）→ 页面顶部看到小黑块。
+     原版滚动 >220px 才给 .fab-bar 加 .scrolled 展开返回顶部，
+     让坞体与返回顶部按钮同节奏出现。display:none 无法过渡——
+     改用 opacity+位移+visibility，出现时上滑淡显、消失时下滑淡出 */
+  body .fab-bar {
+    transition: opacity .28s ease, transform .28s ease, visibility .28s !important;
+  }
+  body .fab-bar:not(.scrolled) {
+    opacity: 0 !important;
+    transform: translateY(10px) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  /* FAB 提示面板：窄屏贴边收窄，不再固定 256px 出屏 */
+  body .fab-panel {
+    right: 12px !important;
+    left: auto !important;
+    width: min(78vw, 256px) !important;
+    max-width: calc(100vw - 84px) !important;
+  }
+  /* 快捷键行移动端隐藏（手机无键盘，且是占宽主因） */
+  body .fab-panel .fab-shortcut-row { display: none !important; }
+  body .fab-panel .fab-panel-subhead { display: none !important; }
+
+  /* ============================================================
+     移动端统一窄屏观感：宽屏模式在 ≤640px 下还原成窄屏布局
+     （用户反馈：窄屏样式更好看，手机上不应出现多列挤压）
+     原理：原版多列/网格/标签页全部挂在 body.wide-mode 上，
+     此处逐条用同权重 !important 压回窄屏基准值；
+     tab 条由 JS 控制显隐（display:flex），display:none 无法用
+     CSS 覆盖 JS 的 inline/规则级 display，只能让 tab 条即使显示
+     也不破坏布局——原版 JS 在窄屏判断外也会因 tab-hidden 类隐藏，
+     故这里不与 JS 对抗，仅还原版式。
+     ============================================================ */
+
+  /* 容器与内边距对齐窄屏基准 */
+  body.wide-mode .container { max-width: 100% !important; }
+  body.wide-mode .content { padding: 20px !important; }
+  body.wide-mode .header { padding: 24px 20px !important; }
+  body.wide-mode .footer { padding: 16px 20px !important; }
+
+  /* 报头统计：宽屏 4 列 → 窄屏单列（≤480px 原版行为） */
+  body.wide-mode .header-info { grid-template-columns: 1fr !important; gap: 12px !important; }
+
+  /* 所有多列网格 → 单列 */
+  body.wide-mode .rss-feeds-grid,
+  body.wide-mode .new-section .new-sources-grid,
+  body.wide-mode .ai-section .ai-blocks-grid,
+  body.wide-mode .standalone-section .standalone-groups-grid,
+  body.wide-mode .search-topics-grid { grid-template-columns: 1fr !important; }
+
+  /* 网格化后子项的 margin-bottom 由 gap 接管（原版窄屏行为） */
+  body.wide-mode .feed-group,
+  body.wide-mode .search-topic-group,
+  body.wide-mode .ai-block,
+  body.wide-mode .new-source-group,
+  body.wide-mode .standalone-group { margin-bottom: 20px !important; }
+
+  /* 来源条卡片恢复窄屏纵排 */
+  body.wide-mode .header-sources-bar { grid-template-columns: 1fr !important; }
+}
+
+/* ============================================================
+   第十三轮：夜间模式（dark-mode）暗色印刷主题
+   前十二轮的亮色规则全部是 body .xxx !important，不区分模式，
+   把纸底/米字/暖灰强加到夜间模式上导致其"被改坏"。
+   这里用 body.dark-mode .xxx（比 body .xxx 多一个类，特异性更高）
+   逐条压回，形成同套版式（衬线标题/规线/朱砂强调）的暗色印刷：
+   蓝黑纸底 slate 系 + 米白文字 + 朱砂红强调，投影改纯黑。
+   ============================================================ */
+
+/* ---------- 全局基调 ---------- */
+body.dark-mode {
+  background:
+    repeating-linear-gradient(0deg, rgba(148,163,184,.05) 0 1px, transparent 1px 3px),
+    #0f1420 !important;
+  color: #e6e2d8 !important;
+}
+body.dark-mode .container,
+body.dark-mode .content {
+  background: #151b2a !important;
+  box-shadow: 0 10px 40px rgba(0,0,0,.45) !important;
+}
+body.dark-mode .reading-progress {
+  background: #e05a44 !important;
+  background-image: none !important;
+}
+
+/* ---------- 报头 ---------- */
+body.dark-mode .header {
+  background: #151b2a !important;
+  background: linear-gradient(180deg, #151b2a 0%, #111725 100%) !important;
+  color: #e6e2d8 !important;
+  border-bottom-color: #3a4358 !important;
+}
+body.dark-mode .header-watermark { color: rgba(230,226,216,.10) !important; }
+body.dark-mode .header-title {
+  background: linear-gradient(45deg,
+    #e05a44 0%,
+    #d97706 22%,
+    #ca8a04 42%,
+    #be185d 62%,
+    #7c3aed 80%,
+    #818cf8 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+body.dark-mode .header-info {
+  border-top-color: #3a4358 !important;
+  border-bottom-color: #3a4358 !important;
+}
+body.dark-mode .info-label { color: #8b93a7 !important; }
+body.dark-mode .info-value { color: #e6e2d8 !important; }
+body.dark-mode .header-sources-bar { border-top-color: #2c344a !important; }
+body.dark-mode .source-card-label { color: #8b93a7 !important; }
+body.dark-mode .source-card-value { color: #e6e2d8 !important; }
+body.dark-mode .source-card-sub { color: #8b93a7 !important; }
+body.dark-mode .dot-hotlist, body.dark-mode .dot-ai,
+body.dark-mode .dot-new { background: #e05a44 !important; }
+body.dark-mode .dot-rss   { background: #c9c2b2 !important; }
+body.dark-mode .dot-search { background: #8b93a7 !important; }
+body.dark-mode .dot-standalone { background: #6b7280 !important; }
+
+/* 报头工具按钮 / 导出菜单 */
+body.dark-mode .save-buttons button,
+body.dark-mode .save-btn, body.dark-mode .save-dropdown-trigger,
+body.dark-mode .toggle-wide-btn, body.dark-mode .toggle-dark-btn {
+  background: #1a2233 !important;
+  color: #b8bfcf !important;
+  border-color: #4a5470 !important;
+}
+body.dark-mode .save-buttons button:hover {
+  color: #e05a44 !important;
+  border-color: #e05a44 !important;
+  background: #1a2233 !important;
+}
+body.dark-mode .save-btn:hover, body.dark-mode .save-dropdown-trigger:hover,
+body.dark-mode .toggle-wide-btn:hover, body.dark-mode .toggle-dark-btn:hover {
+  background: rgba(224,90,68,.12) !important;
+}
+body.dark-mode .save-dropdown-menu {
+  background: #1a2233 !important;
+  border-color: #4a5470 !important;
+  box-shadow: 4px 4px 0 rgba(0,0,0,.5) !important;
+}
+body.dark-mode .save-dropdown-item { color: #d5d9e2 !important; }
+body.dark-mode .save-dropdown-item:hover {
+  background: rgba(224,90,68,.14) !important;
+  color: #e05a44 !important;
+}
+
+/* ---------- 栏目头 / 徽章 / 计数 ---------- */
+body.dark-mode .section-divider > [class$="-section-header"],
+body.dark-mode .section-divider > [class$="-header"] {
+  border-bottom-color: #2c344a !important;
+}
+body.dark-mode .new-section-title,
+body.dark-mode .rss-section-title,
+body.dark-mode .standalone-section-title,
+body.dark-mode .ai-section-title { color: #f1ede2 !important; }
+body.dark-mode .section-icon-badge {
+  background: #151b2a !important;
+  color: #e05a44 !important;
+  border-color: #e05a44 !important;
+  box-shadow: 2px 2px 0 rgba(0,0,0,.6) !important;
+}
+body.dark-mode .ai-section-badge {
+  background: #e05a44 !important;
+  color: #151b2a !important;
+  border-color: rgba(224,90,68,.4) !important;
+}
+body.dark-mode .section-count-pill, body.dark-mode .rss-section-count,
+body.dark-mode .standalone-section-count, body.dark-mode .feed-count {
+  background: transparent !important;
+  color: #8b93a7 !important;
+  border-color: #2c344a !important;
+}
+
+/* ---------- tab 条（吸顶行 + 箭头） ---------- */
+body.dark-mode .tab-bar-wrapper,
+body.dark-mode.wide-mode .tab-bar-wrapper {
+  background: #151b2a !important;
+  border-bottom-color: #3a4358 !important;
+}
+body.dark-mode .tab-bar { border-bottom-color: #2c344a !important; }
+body.dark-mode .tab-btn {
+  background: #1a2233 !important;
+  color: #b8bfcf !important;
+  border-color: #2c344a !important;
+}
+body.dark-mode .tab-btn .tab-count { color: #8b93a7 !important; }
+body.dark-mode .tab-btn:hover { border-color: #e05a44 !important; color: #e05a44 !important; }
+body.dark-mode .tab-btn.active {
+  background: #e6e2d8 !important;
+  color: #151b2a !important;
+  border-color: #e6e2d8 !important;
+}
+body.dark-mode .tab-btn.active .tab-count { color: #151b2a !important; opacity: .75 !important; }
+body.dark-mode .tab-arrow { color: #8b93a7 !important; }
+body.dark-mode .tab-arrow:hover { color: #e05a44 !important; }
+body.dark-mode .standalone-tab-bar {
+  background: #151b2a !important;
+  border-bottom-color: #3a4358 !important;
+}
+body.dark-mode .standalone-section > .tab-arrow {
+  background: #151b2a !important;
+  border-bottom-color: #3a4358 !important;
+  color: #8b93a7 !important;
+}
+body.dark-mode .standalone-section > .tab-arrow:hover { color: #e05a44 !important; }
+body.dark-mode .tab-scroll-indicator { background: #e05a44 !important; }
+
+/* ---------- 卡片：关键词分组 / 新闻 / 新增热点 / 独立展示 / AI ---------- */
+body.dark-mode .word-group,
+body.dark-mode .new-source-group,
+body.dark-mode .standalone-group,
+body.dark-mode .ai-block,
+body.dark-mode .feed-group {
+  background: #151b2a !important;
+  border-color: #2c344a !important;
+  box-shadow: 4px 4px 0 rgba(0,0,0,.4) !important;
+}
+body.dark-mode .word-header { border-bottom-color: #3a4358 !important; }
+body.dark-mode .word-header.collapsible:hover {
+  background: rgba(224,90,68,.07) !important;
+}
+body.dark-mode .word-name { color: #f1ede2 !important; }
+body.dark-mode .word-index { color: #8b93a7 !important; }
+body.dark-mode .word-count, body.dark-mode .word-count.hot { color: #e05a44 !important; }
+
+body.dark-mode .news-item,
+body.dark-mode .rss-item {
+  border-bottom-color: #2c344a !important;
+}
+body.dark-mode .news-item:hover,
+body.dark-mode .rss-item:hover,
+body.dark-mode .new-item:hover,
+body.dark-mode .search-item:hover {
+  background-color: rgba(224,90,68,.07) !important;
+}
+body.dark-mode .news-number {
+  background: rgba(230,226,216,.07) !important;
+  border-color: #2c344a !important;
+  color: #b8bfcf !important;
+}
+body.dark-mode .news-item:hover .news-number,
+body.dark-mode .search-item:hover .news-number {
+  background: rgba(224,90,68,.16) !important;
+  color: #e05a44 !important;
+  border-color: rgba(224,90,68,.4) !important;
+}
+body.dark-mode .rank-num {
+  background: rgba(230,226,216,.07) !important;
+  border-color: #2c344a !important;
+  color: #b8bfcf !important;
+}
+body.dark-mode .rank-num.high,
+body.dark-mode .rank-num.top {
+  background: #e05a44 !important;
+  color: #151b2a !important;
+  border: none !important;
+}
+body.dark-mode .new-item-rank,
+body.dark-mode .new-item-rank.top {
+  background: rgba(224,90,68,.16) !important;
+  color: #e88f7c !important;
+  border-color: rgba(224,90,68,.4) !important;
+}
+body.dark-mode .source-name { color: #b8bfcf !important; }
+body.dark-mode .source-name::before { background: #e05a44; }
+body.dark-mode .time-info, body.dark-mode .count-info { color: #8b93a7 !important; }
+body.dark-mode .news-title, body.dark-mode .news-link { color: #f1ede2 !important; }
+body.dark-mode .news-title a,
+body.dark-mode .rss-title a,
+body.dark-mode .rss-link,
+body.dark-mode .rss-item a { color: #f1ede2 !important; }
+body.dark-mode .news-link {
+  background-image: linear-gradient(#2c344a,#2c344a) !important;
+}
+body.dark-mode .news-link:hover,
+body.dark-mode .rss-link:hover,
+body.dark-mode .rss-item a:hover {
+  color: #e05a44 !important;
+  background-image: linear-gradient(#e05a44,#e05a44) !important;
+}
+body.dark-mode .rank-spark-hint { color: #e05a44 !important; }
+body.dark-mode .rank-trigger[data-rank-timeline]:hover,
+body.dark-mode .rank-trigger[data-rank-timeline]:focus-visible,
+body.dark-mode .rank-trigger[data-rank-timeline].popover-active {
+  background: rgba(224,90,68,.1) !important;
+  box-shadow: 0 0 0 1px rgba(224,90,68,.3) !important;
+}
+body.dark-mode .rank-trigger[data-rank-timeline]:hover .rank-spark-hint,
+body.dark-mode .rank-trigger[data-rank-timeline].popover-active .rank-spark-hint {
+  color: #e05a44 !important;
+}
+body.dark-mode .trend-badge.trend-up, body.dark-mode .trend-badge.up {
+  background: rgba(224,90,68,.14) !important;
+  color: #e88f7c !important;
+  border-color: rgba(224,90,68,.4) !important;
+}
+body.dark-mode .trend-badge.trend-down, body.dark-mode .trend-badge.down {
+  background: rgba(230,226,216,.06) !important;
+  color: #8b93a7 !important;
+  border-color: #2c344a !important;
+}
+
+/* 新增热点 / 独立展示 / RSS 内部元素 */
+body.dark-mode .new-source-title, body.dark-mode .feed-name,
+body.dark-mode .standalone-name, body.dark-mode .feed-header { color: #f1ede2 !important; }
+body.dark-mode .feed-header { border-bottom-color: #2c344a !important; }
+body.dark-mode .feed-name-wrap .group-dot.dot-rss { background: #e05a44 !important; }
+body.dark-mode .new-item-number {
+  background: transparent !important;
+  color: #e05a44 !important;
+  border-color: rgba(224,90,68,.45) !important;
+}
+body.dark-mode .new-item-rank { color: #e88f7c !important; }
+body.dark-mode .new-item-title, body.dark-mode .rss-item-title,
+body.dark-mode .standalone-title { color: #f1ede2 !important; }
+body.dark-mode .standalone-type-pill {
+  background: transparent !important;
+  border-color: #2c344a !important;
+  color: #8b93a7 !important;
+}
+body.dark-mode .standalone-count, body.dark-mode .new-source-count {
+  color: #8b93a7 !important;
+}
+body.dark-mode .group-dot.dot-rss       { background: #c9c2b2 !important; }
+body.dark-mode .group-dot.dot-search    { background: #8b93a7 !important; }
+body.dark-mode .group-dot.dot-standalone{ background: #6b7280 !important; }
+body.dark-mode .group-dot.dot-new       { background: #e05a44 !important; }
+body.dark-mode .rss-author {
+  background: rgba(224,90,68,.14) !important;
+  color: #e88f7c !important;
+  border-color: rgba(224,90,68,.35) !important;
+}
+body.dark-mode .rss-time { color: #8b93a7 !important; }
+body.dark-mode .rss-summary { color: #b8bfcf !important; }
+body.dark-mode .card-ext-icon { color: #4a5470 !important; }
+body.dark-mode .rss-item:hover .card-ext-icon { color: #e05a44 !important; }
+body.dark-mode .card-copy-btn.copied, body.dark-mode .ai-block-copy-btn.copied {
+  color: #e05a44 !important;
+  background: rgba(224,90,68,.14) !important;
+  border-color: rgba(224,90,68,.35) !important;
+}
+
+/* ---------- AI 按语块 ---------- */
+body.dark-mode .ai-block::before { background: #e05a44; }
+body.dark-mode .ai-block-head { border-bottom-color: #2c344a !important; }
+body.dark-mode .ai-block-title { color: #f1ede2 !important; }
+body.dark-mode .ai-block-icon-wrap {
+  background: #e05a44 !important;
+  color: #151b2a !important;
+}
+body.dark-mode .ai-block-content { color: #c3c8d4 !important; }
+body.dark-mode .ai-block-copy-btn { color: #8b93a7 !important; }
+body.dark-mode .ai-block-copy-btn:hover { color: #e05a44 !important; }
+
+/* ---------- 顶部栏目导航条 ---------- */
+body.dark-mode .section-nav-track {
+  background: #1a2233 !important;
+  border-color: #2c344a !important;
+}
+body.dark-mode .section-nav-indicator {
+  background: #e05a44 !important;
+}
+body.dark-mode .section-nav-btn { color: #b8bfcf !important; }
+body.dark-mode .section-nav-btn:hover { color: #e05a44 !important; }
+body.dark-mode .section-nav-btn.active { color: #151b2a !important; }
+body.dark-mode .nav-pill-count {
+  background: transparent !important;
+  color: #8b93a7 !important;
+}
+body.dark-mode .section-nav-btn.active .nav-pill-count {
+  color: #151b2a !important;
+  opacity: .75 !important;
+}
+
+/* ---------- 搜索框 / 复制按钮 ---------- */
+body.dark-mode .search-input {
+  background: #1a2233 !important;
+  color: #e6e2d8 !important;
+  border-color: #4a5470 !important;
+}
+body.dark-mode .search-input::placeholder { color: #8b93a7 !important; }
+body.dark-mode .search-input:focus { border-color: #e05a44 !important; }
+body.dark-mode .search-clear-btn { background: transparent !important; color: #8b93a7 !important; }
+body.dark-mode .search-clear-btn:hover { color: #e05a44 !important; }
+body.dark-mode .search-kbd {
+  background: #1a2233 !important;
+  color: #b8bfcf !important;
+  border-color: #2c344a !important;
+  box-shadow: none !important;
+}
+body.dark-mode .ai-copy-all-btn, body.dark-mode .card-copy-btn,
+body.dark-mode .ai-block-copy-btn {
+  background: #1a2233 !important;
+  color: #b8bfcf !important;
+  border-color: #2c344a !important;
+}
+body.dark-mode .ai-copy-all-btn:hover, body.dark-mode .card-copy-btn:hover {
+  color: #e05a44 !important;
+  border-color: #e05a44 !important;
+}
+
+/* ---------- 弹层：metric-tooltip / rank-popover / FAB ---------- */
+body.dark-mode .metric-tooltip {
+  background: #1a2233 !important;
+  border-color: #4a5470 !important;
+  color: #f1ede2 !important;
+  box-shadow: 6px 6px 0 rgba(0,0,0,.55) !important;
+}
+body.dark-mode .metric-tooltip .tip-header {
+  color: #f1ede2 !important;
+  border-bottom-color: rgba(230,226,216,.14) !important;
+}
+body.dark-mode .metric-tooltip .tip-line { color: #b8bfcf !important; }
+body.dark-mode .metric-tooltip .tip-line-val { color: #f1ede2 !important; }
+body.dark-mode .metric-tooltip .tip-foot { color: #8b93a7 !important; }
+body.dark-mode .metric-tooltip .tip-dot,
+body.dark-mode .metric-tooltip span[style*="background"] { background: #e05a44 !important; }
+body.dark-mode .metric-interactive:hover,
+body.dark-mode .metric-interactive:focus-within,
+body.dark-mode .metric-interactive.tip-open,
+body.dark-mode .source-card-inner.metric-clickable:hover,
+body.dark-mode .source-card-inner.metric-clickable:focus-within,
+body.dark-mode .source-card-inner.tip-open {
+  background: rgba(224,90,68,.1) !important;
+}
+body.dark-mode .metric-interactive:hover .metric-value-hint { color: #e05a44 !important; }
+
+body.dark-mode .rank-popover {
+  background: #1a2233 !important;
+  border-color: #4a5470 !important;
+  color: #f1ede2 !important;
+  box-shadow: 6px 6px 0 rgba(0,0,0,.55) !important;
+}
+body.dark-mode .rank-popover-title { color: #f1ede2 !important; }
+body.dark-mode .rank-popover-source { color: #8b93a7 !important; }
+body.dark-mode .rank-popover-head { border-bottom-color: rgba(230,226,216,.14) !important; }
+body.dark-mode .rank-delta-pill.up {
+  background: #e05a44 !important;
+  color: #151b2a !important;
+}
+body.dark-mode .rank-delta-pill.down,
+body.dark-mode .rank-delta-pill.single {
+  background: rgba(230,226,216,.12) !important;
+  color: #c3c8d4 !important;
+}
+body.dark-mode .rank-delta-pill.flat {
+  background: rgba(230,226,216,.07) !important;
+  color: #8b93a7 !important;
+}
+body.dark-mode .rank-chart-wrap {
+  background: rgba(230,226,216,.05) !important;
+  border-color: rgba(230,226,216,.12) !important;
+}
+body.dark-mode .rank-point-row { background: rgba(230,226,216,.05) !important; }
+body.dark-mode .rank-point-row.is-latest {
+  background: #e05a44 !important;
+  border-color: rgba(21,27,42,.4) !important;
+}
+body.dark-mode .rank-point-row.is-latest .rank-point-time,
+body.dark-mode .rank-point-row.is-latest .rank-point-rank { color: #151b2a !important; }
+body.dark-mode .rank-point-row.is-latest .rank-point-dot { background: #151b2a !important; }
+body.dark-mode .rank-point-dot { background: #e05a44 !important; }
+body.dark-mode .rank-point-dot.top { background: #e88f7c !important; }
+body.dark-mode .rank-point-dot.off { background: transparent !important; border-color: #8b93a7 !important; }
+body.dark-mode .rank-point-time { color: #b8bfcf !important; }
+body.dark-mode .rank-point-rank { color: #f1ede2 !important; }
+body.dark-mode .rank-point-rank.off { color: #8b93a7 !important; }
+body.dark-mode .rank-point-diff.up { color: #e88f7c !important; }
+body.dark-mode .rank-point-diff.down,
+body.dark-mode .rank-point-diff.flat { color: #8b93a7 !important; }
+body.dark-mode .rank-point-diff.tag { color: #e88f7c !important; }
+body.dark-mode .rank-popover-foot {
+  color: #8b93a7 !important;
+  border-top-color: rgba(230,226,216,.1) !important;
+}
+body.dark-mode .rank-popover-close {
+  background: rgba(230,226,216,.12) !important;
+  color: #c3c8d4 !important;
+}
+body.dark-mode .rank-popover-close:hover {
+  background: rgba(230,226,216,.26) !important;
+  color: #f1ede2 !important;
+}
+
+/* FAB 悬浮坞 / 提示面板 */
+body.dark-mode .fab-dock {
+  background: #1a2233 !important;
+  border-color: #4a5470 !important;
+  box-shadow: 4px 4px 0 rgba(0,0,0,.5) !important;
+}
+body.dark-mode .fab-dock:hover { border-color: rgba(224,90,68,.5) !important; }
+body.dark-mode .fab-btn { background: transparent !important; color: #e6e2d8 !important; }
+body.dark-mode .fab-btn:hover { background: rgba(230,226,216,.14) !important; color: #f1ede2 !important; }
+body.dark-mode .fab-help,
+body.dark-mode .fab-help-wrap.open .fab-help,
+body.dark-mode .fab-help-wrap.pinned .fab-help {
+  background: transparent !important;
+  color: #e6e2d8 !important;
+}
+body.dark-mode .fab-help-wrap.open .fab-help,
+body.dark-mode .fab-help-wrap.pinned .fab-help {
+  background: #e05a44 !important;
+  color: #151b2a !important;
+}
+body.dark-mode .fab-progress-track { stroke: rgba(230,226,216,.16) !important; }
+body.dark-mode .fab-progress-arc { stroke: #e05a44 !important; }
+body.dark-mode .fab-divider { background: rgba(230,226,216,.16) !important; }
+body.dark-mode .fab-panel {
+  background: #1a2233 !important;
+  border-color: #4a5470 !important;
+  color: #e6e2d8 !important;
+  box-shadow: 6px 6px 0 rgba(0,0,0,.5) !important;
+}
+body.dark-mode .fab-kbd, body.dark-mode .tip-badge {
+  background: rgba(230,226,216,.12) !important;
+  color: #e6e2d8 !important;
+}
+body.dark-mode .fab-hint-pill {
+  background: #151b2a !important;
+  color: #e05a44 !important;
+  border-color: rgba(224,90,68,.45) !important;
+}
+
+/* ---------- 页脚 / email-toc ---------- */
+body.dark-mode .footer {
+  background: transparent !important;
+  border-top-color: #3a4358 !important;
+}
+body.dark-mode .footer-content { color: #8b93a7 !important; }
+body.dark-mode .project-name { color: #e05a44 !important; }
+body.dark-mode .footer-link { color: #b8bfcf !important; border-bottom-color: #2c344a !important; }
+body.dark-mode .footer-link:hover { color: #e05a44 !important; }
+body.dark-mode .email-toc { background: #1a2233 !important; border-color: #2c344a !important; color: #8b93a7 !important; }
+body.dark-mode .email-toc-label { color: #b8bfcf !important; }
+body.dark-mode .email-toc-dot { background: #e05a44 !important; }
+
+/* ---------- 页面基础文字兜底（亮色规则 body .news-title 等已被上面的
+   body.dark-mode 版本压回，此处兜住未列举的原版 dark 规则冲突） ---------- */
+body.dark-mode .news-meta { color: #8b93a7 !important; }
+body.dark-mode .search-topic-name { color: #f1ede2 !important; }
+body.dark-mode .search-topic-count { color: #8b93a7 !important; }
