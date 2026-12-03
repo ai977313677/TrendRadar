@@ -53,17 +53,21 @@ RUN set -ex && \
 # 从官方镜像拷贝 uv 二进制
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# PyPI 镜像源（国内构建慢时生效，海外构建可 --build-arg UV_DEFAULT_INDEX= 清空）
+ARG UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
+ENV UV_DEFAULT_INDEX=${UV_DEFAULT_INDEX}
+
 # 先安装依赖（利用 Docker 层缓存）
 COPY pyproject.toml uv.lock ./
-# --index-strategy=unsafe-match: 允许 PyPI 镜像源替换 lockfile 里的官方源，只校验包名+版本
+# --index-strategy=unsafe-best-match: 允许 PyPI 镜像源替换 lockfile 里的官方源，只校验包名+版本
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --index-strategy=unsafe-match --no-install-project --no-dev
+    uv sync --locked --index-strategy=unsafe-best-match --no-install-project --no-dev
 
 # 再复制项目代码并安装项目本身
 COPY docker/manage.py .
 COPY trendradar/ ./trendradar/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --index-strategy=unsafe-match --no-dev
+    uv sync --locked --index-strategy=unsafe-best-match --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
 
