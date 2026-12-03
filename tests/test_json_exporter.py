@@ -23,7 +23,7 @@ from trendradar.report.json_exporter import (
     _merge_timeline,
     _stat_item,
 )
-from trendradar.storage.base import NewsItem, RSSItem
+from trendradar.storage.base import NewsData, NewsItem, RSSData, RSSItem
 
 
 def _sample_title_data(**overrides):
@@ -195,26 +195,35 @@ class ExportTests(unittest.TestCase):
     """JsonExporter.export 全链路"""
 
     def _make_storage(self):
-        news_data = SimpleNamespace(news={
-            "weibo": [
-                NewsItem(
-                    title="热点新闻", source_id="weibo", source_name="微博",
-                    rank=1, url="http://example.com", crawl_time="09:00",
-                    ranks=[2, 1], first_time="08:00", last_time="09:00", count=5,
-                    rank_timeline=[{"time": "08:00", "rank": 2}, {"time": "09:00", "rank": 1}],
-                ),
-            ],
-        })
-        rss_data = SimpleNamespace(items={
-            "hn": [
-                RSSItem(
-                    title="文章C", feed_id="hn", feed_name="Hacker News",
-                    url="http://c", published_at="2026-12-01T10:00:00Z",
-                    author="alice", crawl_time="09:00", count=2,
-                    first_time="09:00", last_time="09:00",
-                ),
-            ],
-        })
+        # 用真实 NewsData，避免字段名写错（news vs items）而测试仍然通过
+        news_data = NewsData(
+            date="2026-12-02",
+            crawl_time="09:00",
+            items={
+                "weibo": [
+                    NewsItem(
+                        title="热点新闻", source_id="weibo", source_name="微博",
+                        rank=1, url="http://example.com", crawl_time="09:00",
+                        ranks=[2, 1], first_time="08:00", last_time="09:00", count=5,
+                        rank_timeline=[{"time": "08:00", "rank": 2}, {"time": "09:00", "rank": 1}],
+                    ),
+                ],
+            },
+        )
+        rss_data = RSSData(
+            date="2026-12-02",
+            crawl_time="09:00",
+            items={
+                "hn": [
+                    RSSItem(
+                        title="文章C", feed_id="hn", feed_name="Hacker News",
+                        url="http://c", published_at="2026-12-01T10:00:00Z",
+                        author="alice", crawl_time="09:00", count=2,
+                        first_time="09:00", last_time="09:00",
+                    ),
+                ],
+            },
+        )
         return FakeStorage(news_data=news_data, rss_data=rss_data)
 
     def _export(self, storage, now=None, ai_result=None):

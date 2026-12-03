@@ -309,7 +309,7 @@ class JsonExporter:
             news_data = self._storage.get_today_all_data(date)
         except Exception:
             news_data = None
-        for source_id, items in ((news_data.news if news_data else {}) or {}).items():
+        for source_id, items in ((news_data.items if news_data else {}) or {}).items():
             for item in items:
                 data = item.to_dict() if hasattr(item, "to_dict") else dict(item)
                 data.setdefault("source_name", "")
