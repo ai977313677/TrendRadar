@@ -65,6 +65,9 @@ def inject_custom_theme(html_content: str) -> str:
     if not css or not html_content:
         return html_content
 
+    path = _config_root() / "custom" / "theme.css"
+    print(f"[HTML] 已加载定制主题: {path} ({len(css)} 字符)")
+
     block = (
         '<style id="tr-custom-theme">\n'
         "/*EMAIL_STRIP_CSS_START*/\n"
