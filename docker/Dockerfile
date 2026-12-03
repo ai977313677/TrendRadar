@@ -53,6 +53,10 @@ RUN set -ex && \
 # 从官方镜像拷贝 uv 二进制
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# PyPI 镜像源（国内构建慢时生效，海外构建可 --build-arg UV_DEFAULT_INDEX= 清空）
+ARG UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
+ENV UV_DEFAULT_INDEX=${UV_DEFAULT_INDEX}
+
 # 先安装依赖（利用 Docker 层缓存）
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
