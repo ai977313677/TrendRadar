@@ -55,14 +55,15 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 # 先安装依赖（利用 Docker 层缓存）
 COPY pyproject.toml uv.lock ./
+# --index-strategy=unsafe-match: 允许 PyPI 镜像源替换 lockfile 里的官方源，只校验包名+版本
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-install-project --no-dev
+    uv sync --locked --index-strategy=unsafe-match --no-install-project --no-dev
 
 # 再复制项目代码并安装项目本身
 COPY docker/manage.py .
 COPY trendradar/ ./trendradar/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev
+    uv sync --locked --index-strategy=unsafe-match --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
 
