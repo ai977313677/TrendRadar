@@ -59,15 +59,16 @@ ENV UV_DEFAULT_INDEX=${UV_DEFAULT_INDEX}
 
 # 先安装依赖（利用 Docker 层缓存）
 COPY pyproject.toml uv.lock ./
-# --index-strategy=unsafe-best-match: 允许 PyPI 镜像源替换 lockfile 里的官方源，只校验包名+版本
+# --frozen: 锁定版本（同 --locked），但允许 index 替换为镜像源
+# 注: 不能用 --locked + index-strategy, 因为 --locked 会先校验 lockfile 里的 index 是否仍在配置里
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --index-strategy=unsafe-best-match --no-install-project --no-dev
+    uv sync --frozen --no-install-project --no-dev
 
 # 再复制项目代码并安装项目本身
 COPY docker/manage.py .
 COPY trendradar/ ./trendradar/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --index-strategy=unsafe-best-match --no-dev
+    uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
 
