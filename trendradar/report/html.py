@@ -6,8 +6,10 @@ HTML 报告渲染模块
 """
 
 import json
+import os
 import re
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Callable
 
 from trendradar.report.helpers import html_escape, calculate_rank_trend
@@ -28,6 +30,49 @@ _EMAIL_DATA_ATTR_RE = re.compile(
     r'\s+data-(?:rank-(?:timeline|source)|copy-query|ai-accent)="[^"]*"'
 )
 _SCRIPT_TAG_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.DOTALL | re.IGNORECASE)
+
+
+def _config_root() -> Path:
+    """配置目录：优先 CONFIG_PATH 所在目录，否则回落到项目 config/。"""
+    env_path = os.environ.get("CONFIG_PATH")
+    if env_path:
+        return Path(env_path).resolve().parent
+    return Path(__file__).parent.parent.parent / "config"
+
+
+def load_custom_theme_css() -> str:
+    """读取 config/custom/theme.css（若存在）作为定制主题样式。
+
+    用于替代 OpenResty sub_filter 注入：把主题 CSS 直接内联进 HTML，
+    生成的报告保持单文件自包含，不再依赖 nginx 注入。
+    文件不存在则返回空串（默认行为与上游一致）。
+    """
+    path = _config_root() / "custom" / "theme.css"
+    try:
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    except OSError as e:
+        print(f"[HTML] 定制主题读取失败: {e}")
+    return ""
+
+
+def inject_custom_theme(html_content: str) -> str:
+    """把定制主题 CSS 内联到 </head> 之前。
+
+    包在 EMAIL_STRIP_CSS 标记内，邮件版报告会剥离它、保持原样式。
+    """
+    css = load_custom_theme_css()
+    if not css or not html_content:
+        return html_content
+
+    block = (
+        '<style id="tr-custom-theme">\n'
+        "/*EMAIL_STRIP_CSS_START*/\n"
+        f"{css}\n"
+        "/*EMAIL_STRIP_CSS_END*/\n"
+        "</style></head>"
+    )
+    return html_content.replace("</head>", block, 1)
 
 
 def prepare_html_for_email(html_content: str) -> str:
@@ -6784,4 +6829,4 @@ def render_html_content(
     </html>
     """
 
-    return html
+    return inject_custom_theme(html)

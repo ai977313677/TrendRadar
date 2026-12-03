@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Callable
 
 from trendradar.report.helpers import html_escape
+from trendradar.report.html import inject_custom_theme
 
 
 def render_rss_html_content(
@@ -479,4 +480,4 @@ def render_rss_html_content(
     </html>
     """
 
-    return html
+    return inject_custom_theme(html)
