@@ -99,6 +99,8 @@ class NewsAnalyzer:
         # 导出前会用文章缓存回填（见 _load_cached_summaries）
         self._enrich_summaries = None
         self._enrich_fulltexts = {}
+        # 本轮是否已尝试过富化（每轮只跑一次，分析轮次与导出轮次共用）
+        self._enrich_done = False
 
         # 初始化存储管理器（使用 AppContext）
         self._init_storage_manager()
@@ -483,13 +485,7 @@ class NewsAnalyzer:
 
             # 双层摘要（定制 G5，§8.7）：筛选完成后、分析前抓取 Top-K 文章生成 cheap 摘要；
             # 关闭时（enrich.enabled false 或 roles.enrich 未绑定）零抓取零 AI 调用
-            self._enrich_summaries = None
-            self._enrich_fulltexts = {}
-            enrich_cfg = self.ctx.config.get("AI_ENRICH", {})
-            if enrich_cfg.get("ENABLED", False) and enrich_cfg.get("ROLE_BOUND", False):
-                enrich_summaries, enrich_fulltexts = self._run_enrich(ai_stats, ai_rss_stats)
-                self._enrich_summaries = enrich_summaries or None
-                self._enrich_fulltexts = enrich_fulltexts or {}
+            self._ensure_enrich(ai_stats, ai_rss_stats)
 
             result = analyzer.analyze(
                 stats=ai_stats,
@@ -536,6 +532,27 @@ class NewsAnalyzer:
             print(f"[AI] 详细错误堆栈:", file=sys.stderr)
             traceback.print_exc(file=sys.stderr)
             return AIAnalysisResult(success=False, error=f"{error_type}: {error_msg}")
+
+    def _ensure_enrich(self, stats, rss_groups):
+        """确保本轮执行过一次富化（定制 G5）
+
+        摘要属于 APP 展示能力，不该只在 AI 分析窗口产出：
+        每次采集都在导出前跑一次，同 URL 命中缓存不重复抓取，因此
+        轮次增加只影响"新条目"的成本。
+        """
+        if self._enrich_done:
+            return
+        self._enrich_done = True
+
+        enrich_cfg = self.ctx.config.get("AI_ENRICH", {})
+        if not (enrich_cfg.get("ENABLED", False) and enrich_cfg.get("ROLE_BOUND", False)):
+            return
+
+        summaries, fulltexts = self._run_enrich(stats, rss_groups)
+        if summaries:
+            self._enrich_summaries = summaries
+        if fulltexts:
+            self._enrich_fulltexts = fulltexts
 
     def _run_enrich(self, stats, rss_stats):
         """执行双层摘要抓取（定制 G5，§8.7）：失败安全，返回 (summaries, fulltexts)"""
@@ -980,6 +997,9 @@ class NewsAnalyzer:
             json_feed_name_to_id = {}
             for feed in self.ctx.rss_feeds:
                 json_feed_name_to_id.setdefault(feed.get("name", ""), feed.get("id", ""))
+            # 每次采集都产出摘要（分析轮次已在上面跑过，这里只对非分析轮次生效）
+            self._ensure_enrich(stats, rss_items)
+
             # 摘要回填（定制 G5）：非分析轮次也带上已缓存摘要，
             # 避免每轮导出把 index.json 的 summary 覆盖成 null
             json_summaries = {

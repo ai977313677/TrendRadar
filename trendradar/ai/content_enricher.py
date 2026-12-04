@@ -141,14 +141,20 @@ class ContentEnricher:
         summaries: Dict[str, str] = {}
         fulltexts: Dict[str, str] = {}
         try:
-            pool = select_pool(group_lists, self.enrich_config.get("TOP_K", 12))
+            top_k = int(self.enrich_config.get("TOP_K", 12) or 12)
+            # 池放大到 top_k 的数倍：Top 条目大多已缓存，需向后找未缓存的"新条目"
+            pool = select_pool(group_lists, max(top_k * 4, top_k))
             if not pool:
                 return summaries, fulltexts
 
             reader = self._reader or self._build_reader()
             model = self.client.model
+            fetched = 0
 
             for t in pool:
+                if fetched >= top_k:
+                    break
+
                 url = (t.get("url") or "").strip()
                 title = t.get("title") or ""
 
@@ -166,6 +172,9 @@ class ContentEnricher:
                 if reader is None:
                     # 抓取器不可用：该条降级（摘要留空，分析器回退标题行）
                     continue
+
+                # 只统计"实际尝试新抓取"的条数，缓存命中不占本轮预算
+                fetched += 1
 
                 # 正文来源：优先 RSS 自带描述（feed 自身提供，零抓取、可信度高）
                 rss_desc = " ".join(str(t.get("summary") or "").split())
@@ -213,7 +222,10 @@ class ContentEnricher:
                     print(f"[AI摘要] 缓存写入失败 {url}: {e}")
 
             if summaries:
-                print(f"[AI摘要] 完成: {len(summaries)} 条摘要（缓存命中除外，池大小 {len(pool)}）")
+                print(
+                    f"[AI摘要] 完成: {len(summaries)} 条摘要"
+                    f"（本轮新抓取 {fetched} 条，池大小 {len(pool)}）"
+                )
             return summaries, fulltexts
         except Exception as e:
             print(f"[AI摘要] 执行失败（已降级跳过）: {e}")
