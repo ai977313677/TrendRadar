@@ -95,6 +95,10 @@ class NewsAnalyzer:
         self._search_total_count = 0
         self._search_matched_count = 0
         self._search_new_count = 0
+        # 双层摘要（定制 G5）：仅供本轮分析使用，非分析轮次为空，
+        # 导出前会用文章缓存回填（见 _load_cached_summaries）
+        self._enrich_summaries = None
+        self._enrich_fulltexts = {}
 
         # 初始化存储管理器（使用 AppContext）
         self._init_storage_manager()
@@ -548,6 +552,45 @@ class NewsAnalyzer:
             print(f"[AI摘要] 执行出错（已降级跳过）: {e}")
             return {}, {}
 
+    def _load_cached_summaries(self, stats, rss_groups, new_titles) -> Dict[str, str]:
+        """从文章缓存批量回填摘要（定制 G5，§8.5）
+
+        摘要落库后与轮次无关：任何一次导出都能取到历史摘要，且不产生 AI 调用。
+        非分析轮次原先 summaries=None，会把 index.json 的 summary 覆盖成 null，
+        此方法保证该字段稳定。
+        """
+        urls = set()
+
+        def _collect(groups):
+            for group in groups or []:
+                if not isinstance(group, dict):
+                    continue
+                for t in group.get("titles") or []:
+                    if not isinstance(t, dict):
+                        continue
+                    url = (t.get("url") or "").strip()
+                    if url:
+                        urls.add(url)
+
+        _collect(stats)
+        _collect(rss_groups)
+        for titles in (new_titles or {}).values():
+            if isinstance(titles, dict):
+                titles = [titles]
+            for t in titles or []:
+                if isinstance(t, dict):
+                    url = (t.get("url") or "").strip()
+                    if url:
+                        urls.add(url)
+
+        if not urls:
+            return {}
+        try:
+            return self.ctx.get_storage_manager().get_article_summaries(sorted(urls)) or {}
+        except Exception as e:
+            print(f"[AI摘要] 读取缓存摘要失败（已跳过）: {e}")
+            return {}
+
     def _load_analysis_data(
         self,
         quiet: bool = False,
@@ -937,6 +980,12 @@ class NewsAnalyzer:
             json_feed_name_to_id = {}
             for feed in self.ctx.rss_feeds:
                 json_feed_name_to_id.setdefault(feed.get("name", ""), feed.get("id", ""))
+            # 摘要回填（定制 G5）：非分析轮次也带上已缓存摘要，
+            # 避免每轮导出把 index.json 的 summary 覆盖成 null
+            json_summaries = {
+                **self._load_cached_summaries(stats, rss_items, new_titles),
+                **(self._enrich_summaries or {}),
+            }
             self.ctx.export_json(
                 now=self.ctx.get_time(),
                 report_mode=mode,
@@ -956,7 +1005,7 @@ class NewsAnalyzer:
                 name_to_id=json_name_to_id,
                 rss_name_to_id=json_feed_name_to_id,
                 ai_diff=ai_diff,
-                summaries=getattr(self, "_enrich_summaries", None),
+                summaries=json_summaries or None,
                 fulltexts=getattr(self, "_enrich_fulltexts", None) or None,
             )
 

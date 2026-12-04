@@ -571,6 +571,22 @@ class StorageBackend(ABC):
         """
         return False
 
+    def get_article_summaries(self, urls: List[str]) -> Dict[str, str]:
+        """
+        批量读取文章摘要（定制 G5 双层摘要，可选功能）
+
+        默认逐条回落到 get_article_content；backend 可覆写为单次批量查询。
+
+        Returns:
+            {url: summary}，未命中或摘要为空的不包含在结果中
+        """
+        result: Dict[str, str] = {}
+        for url in urls or []:
+            data = self.get_article_content(url)
+            if data and data.get("summary"):
+                result[url] = data["summary"]
+        return result
+
     @abstractmethod
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """

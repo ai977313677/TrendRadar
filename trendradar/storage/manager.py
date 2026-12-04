@@ -285,6 +285,10 @@ class StorageManager:
         """保存文章全文缓存（定制 G5 双层摘要）"""
         return self.get_backend().save_article_content(url, title, summary, fulltext, model)
 
+    def get_article_summaries(self, urls):
+        """批量读取文章摘要（定制 G5 双层摘要）"""
+        return self.get_backend().get_article_summaries(urls)
+
     def is_first_crawl_today(self, date: Optional[str] = None) -> bool:
         """检查是否是当天第一次抓取"""
         return self.get_backend().is_first_crawl_today(date)
