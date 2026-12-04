@@ -144,7 +144,7 @@ def run_ai_diff(
 
     try:
         client = AIClient(ai_config)
-        response = client.chat(_build_prompt(prev_text, current_text))
+        response = client.chat(_build_prompt(prev_text, current_text), stage="ai_diff")
         data = _extract_json(response)
         if data is None:
             print("[AI 趋势对比] 模型输出无法解析为 JSON，跳过 diff")

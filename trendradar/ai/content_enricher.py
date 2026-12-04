@@ -166,6 +166,7 @@ class ContentEnricher:
                     summary = self.client.chat(
                         [{"role": "user", "content": self.build_summary_prompt(fetched_title, fulltext)}],
                         max_tokens=256,
+                        stage="enrich",
                     )
                     summary = self._clip(summary, self.summary_max_chars)
                 except Exception as e:

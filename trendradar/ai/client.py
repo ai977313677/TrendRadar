@@ -68,6 +68,8 @@ class AIClient:
             Exception: API 调用失败时抛出异常
         """
         # 构建请求参数
+        # stage 仅用于用量日志归因，必须在合并 extra_params 前取出，避免透传给 LiteLLM
+        stage = str(kwargs.pop("stage", "") or "-")
         params = {
             "model": self.model,
             "messages": messages,
@@ -103,6 +105,9 @@ class AIClient:
         # 调用 LiteLLM
         response = completion(**params)
 
+        # 记录本次调用的 token 用量（成本归因用）
+        self._log_usage(response, messages, params, stage)
+
         # 提取响应内容
         # 某些模型/提供商返回 list（内容块）而非 str，统一转为 str
         content = response.choices[0].message.content
@@ -112,6 +117,51 @@ class AIClient:
                 for item in content
             )
         return content or ""
+
+    @staticmethod
+    def _pick(obj: Any, key: str):
+        """从 LiteLLM 的 usage（对象或 dict）中取值"""
+        if obj is None:
+            return None
+        if isinstance(obj, dict):
+            return obj.get(key)
+        return getattr(obj, key, None)
+
+    def _log_usage(
+        self,
+        response: Any,
+        messages: List[Dict[str, str]],
+        params: Dict[str, Any],
+        stage: str = "-",
+    ) -> None:
+        """打印单次调用的 token 用量，便于成本归因（失败不影响主流程）"""
+        try:
+            usage = getattr(response, "usage", None)
+            prompt_tokens = self._pick(usage, "prompt_tokens")
+            completion_tokens = self._pick(usage, "completion_tokens")
+
+            # 缓存命中 token：优先 prompt_tokens_details.cached_tokens，其次 DeepSeek 原生字段
+            cached = None
+            details = self._pick(usage, "prompt_tokens_details")
+            if details is not None:
+                cached = self._pick(details, "cached_tokens")
+            if cached is None:
+                cached = self._pick(usage, "prompt_cache_hit_tokens")
+
+            prompt_chars = sum(
+                len(m.get("content") or "") for m in messages if isinstance(m, dict)
+            )
+
+            print(
+                f"[AI用量] stage={stage} model={params.get('model')} "
+                f"prompt={prompt_tokens if prompt_tokens is not None else '?'} "
+                f"completion={completion_tokens if completion_tokens is not None else '?'} "
+                f"cached={cached if cached is not None else '?'} "
+                f"chars={prompt_chars} max_tokens={params.get('max_tokens', '-')}"
+            )
+        except Exception:
+            # 用量统计属于可观测性，任何异常都不得影响正常调用
+            pass
 
     def validate_config(self) -> tuple[bool, str]:
         """

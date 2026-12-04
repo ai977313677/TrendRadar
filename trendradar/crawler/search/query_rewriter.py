@@ -242,7 +242,7 @@ class SearchQueryRewriter:
             if isinstance(configured_max_tokens, int) and configured_max_tokens > 0:
                 chat_kwargs["max_tokens"] = min(configured_max_tokens, 800)
 
-            raw_response = client.chat(messages, **chat_kwargs)
+            raw_response = client.chat(messages, **{**chat_kwargs, "stage": "search_rewrite"})
             queries, ori_question = self._parse_rewrite_json(raw_response, max_query_length)
             ori_question = ori_question or fallback_query
 
