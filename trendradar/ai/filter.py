@@ -48,7 +48,11 @@ class AIFilter:
     ):
         self.client = AIClient(ai_config)
         self.filter_config = filter_config
-        self.batch_size = filter_config.get("BATCH_SIZE", 200)
+        # 每批条数：输出 token 随条数线性增长（实测 15~60 token/条），
+        # 批越小越不可能被 max_tokens 截断；max_tokens 只作安全网
+        self.batch_size = filter_config.get("BATCH_SIZE", 40)
+        # 结构化输出：让模型直接返回 JSON，减少解释性文字导致的截断
+        self.json_mode = bool(filter_config.get("JSON_MODE", True))
         self.get_time_func = get_time_func
         self.debug = debug
 
@@ -387,7 +391,22 @@ class AIFilter:
             print(f"[AI筛选][DEBUG] === Prompt 结束 (长度: {sum(len(m['content']) for m in messages)} 字符) ===")
 
         try:
-            response = self.client.chat(messages, stage="filter_classify")
+            kwargs = {"stage": "filter_classify"}
+            if self.json_mode:
+                kwargs["response_format"] = {"type": "json_object"}
+            try:
+                response = self.client.chat(messages, **kwargs)
+            except Exception as e:
+                if not self.json_mode:
+                    raise
+                # 部分 provider 不支持 response_format：关闭后本次退回普通模式
+                self.json_mode = False
+                print(
+                    f"[AI筛选] 结构化输出不可用（{type(e).__name__}），"
+                    f"后续改为普通模式"
+                )
+                response = self.client.chat(messages, stage="filter_classify")
+
             results = self._parse_classify_response(response, titles, tags)
 
             # 输出被 max_tokens 截断时 JSON 必然残缺，解析结果不能当"无匹配"，
@@ -443,6 +462,13 @@ class AIFilter:
                 print(f"[AI筛选][DEBUG] 分类响应 JSON 解析失败: {e}")
                 print(f"[AI筛选][DEBUG] 提取的 JSON 文本前 500 字符: {json_str[:500]}")
             return []
+
+        if isinstance(data, dict):
+            # 结构化输出模式可能把数组包在对象里，兼容常见包装键
+            for key in ("items", "results", "data", "news"):
+                if isinstance(data.get(key), list):
+                    data = data[key]
+                    break
 
         if not isinstance(data, list):
             if self.debug:

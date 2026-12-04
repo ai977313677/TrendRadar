@@ -2,7 +2,8 @@
 """
 双层摘要（定制 G5，§8.5-8.8）
 
-抓取链路：read_article（DeepSeek Fetch 优先、失败回退 Jina）→ 全文截断（max_chars）
+抓取链路：RSS 自带描述（≥ min_chars 时直接用）→ 内置 trafilatura 抓取器
+→ 质量闸门（正文过短 / 与标题不匹配则放弃）→ 全文截断（max_chars）
 → enrich 角色模型生成短摘要（summary_max_chars 截断）→ 写入 article_contents 缓存。
 
 规则：
@@ -14,6 +15,7 @@
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from trendradar.ai.article_reader import BuiltinArticleReader
 from trendradar.ai.client import AIClient
 from trendradar.core.loader import AI_ROLE_ENRICH, _resolve_ai_config
 
@@ -84,6 +86,9 @@ class ContentEnricher:
         self.enrich_config = enrich_config or {}
         self.max_chars = int(self.enrich_config.get("MAX_CHARS", 1500) or 1500)
         self.summary_max_chars = int(self.enrich_config.get("SUMMARY_MAX_CHARS", 120) or 120)
+        # 质量闸门：正文过短或与标题不匹配时放弃，避免用垃圾正文生成错摘要
+        self.min_chars = int(self.enrich_config.get("MIN_CHARS", 300) or 300)
+        self.min_overlap = float(self.enrich_config.get("MIN_TITLE_OVERLAP", 0.3) or 0.3)
         self.storage = storage_manager
         self.get_time_func = get_time_func
         self.debug = debug
@@ -91,19 +96,30 @@ class ContentEnricher:
         self.client = AIClient(_resolve_ai_config(ai_config or {}, AI_ROLE_ENRICH))
 
     def _build_reader(self):
-        """惰性构建文章抓取器（避免 enrich 关闭时的硬依赖）"""
+        """惰性构建文章抓取器：优先 mcp_server，缺失时回退内置 trafilatura 抓取器"""
         try:
             from mcp_server.tools.article_reader import ArticleReader
             return ArticleReader()
-        except Exception as e:
-            print(f"[AI摘要] 文章抓取器不可用: {e}")
-            return None
+        except Exception:
+            # 镜像里没有 mcp_server 属正常情况，内置抓取器才是生产路径
+            return BuiltinArticleReader()
+
+    @staticmethod
+    def _title_overlap(title: str, content: str) -> float:
+        """标题字符在正文中的覆盖率，用于识别抓错页面（导航/登录页等）"""
+        noise = set("，。、！？：；\"'（）()《》【】[]-—|·…")
+        chars = {c for c in (title or "") if c.strip() and c not in noise}
+        if not chars:
+            return 1.0
+        hit = sum(1 for c in chars if c in content)
+        return hit / len(chars)
 
     def build_summary_prompt(self, title: str, content: str) -> str:
-        """构建摘要提示词"""
+        """构建摘要提示词（只允许复述文中事实，避免模型补充背景导致误判）"""
         return (
             "请为下面这篇文章写一条不超过"
-            f"{self.summary_max_chars}字的中文摘要，只输出摘要本身，不要任何前缀或解释。\n\n"
+            f"{self.summary_max_chars}字的中文摘要，只输出摘要本身，不要任何前缀或解释。\n"
+            "要求：只复述正文中出现的事实，不要补充背景知识，不要评价或推测。\n\n"
             f"标题：{title}\n\n正文：\n{content}"
         )
 
@@ -151,20 +167,35 @@ class ContentEnricher:
                     # 抓取器不可用：该条降级（摘要留空，分析器回退标题行）
                     continue
 
-                result = reader.read_article(url, timeout=30, provider="auto")
-                data = result.get("data") or {} if result.get("success") else None
-                if not data:
-                    error = (result.get("error") or {}).get("message", "未知错误")
-                    print(f"[AI摘要] 抓取失败，跳过: {title[:40]} — {error}")
-                    continue
+                # 正文来源：优先 RSS 自带描述（feed 自身提供，零抓取、可信度高）
+                rss_desc = " ".join(str(t.get("summary") or "").split())
+                source_title = title
+                if len(rss_desc) >= self.min_chars:
+                    fulltext = self._clip(rss_desc, self.max_chars)
+                else:
+                    result = reader.read_article(url, timeout=30, provider="auto")
+                    data = result.get("data") or {} if result.get("success") else None
+                    if not data:
+                        error = (result.get("error") or {}).get("message", "未知错误")
+                        print(f"[AI摘要] 抓取失败，跳过: {title[:40]} — {error}")
+                        continue
 
-                fetched_title = str(data.get("title") or title)
-                fulltext = self._clip(str(data.get("content") or ""), self.max_chars)
+                    source_title = str(data.get("title") or title)
+                    raw = str(data.get("content") or "")
+
+                    # 质量闸门：正文过短或与标题几乎无关，判定抓错页面，直接放弃
+                    if len(raw) < self.min_chars:
+                        print(f"[AI摘要] 正文过短({len(raw)}字)，跳过: {title[:40]}")
+                        continue
+                    if self._title_overlap(title, raw) < self.min_overlap:
+                        print(f"[AI摘要] 正文与标题不匹配，跳过: {title[:40]}")
+                        continue
+                    fulltext = self._clip(raw, self.max_chars)
 
                 summary = ""
                 try:
                     summary = self.client.chat(
-                        [{"role": "user", "content": self.build_summary_prompt(fetched_title, fulltext)}],
+                        [{"role": "user", "content": self.build_summary_prompt(source_title, fulltext)}],
                         max_tokens=256,
                         stage="enrich",
                     )
@@ -177,7 +208,7 @@ class ContentEnricher:
                 fulltexts[url] = fulltext
 
                 try:
-                    self.storage.save_article_content(url, fetched_title, summary, fulltext, model)
+                    self.storage.save_article_content(url, source_title, summary, fulltext, model)
                 except Exception as e:
                     print(f"[AI摘要] 缓存写入失败 {url}: {e}")
 
