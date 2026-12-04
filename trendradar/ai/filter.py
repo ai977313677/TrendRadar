@@ -315,6 +315,7 @@ class AIFilter:
         titles: List[Dict],
         tags: List[Dict],
         interests_content: str = "",
+        _depth: int = 0,
     ) -> Optional[List[Dict]]:
         """
         阶段 B：对一批新闻标题做分类
@@ -387,8 +388,30 @@ class AIFilter:
 
         try:
             response = self.client.chat(messages, stage="filter_classify")
+            results = self._parse_classify_response(response, titles, tags)
 
-            return self._parse_classify_response(response, titles, tags)
+            # 输出被 max_tokens 截断时 JSON 必然残缺，解析结果不能当"无匹配"，
+            # 否则这批条目会被标记已分析并永久丢弃。拆半重试，最多两级。
+            if getattr(self.client, "last_finish_reason", None) != "length":
+                return results
+
+            if _depth >= 2 or len(titles) <= 10:
+                print(
+                    f"[AI筛选] 输出被截断（{len(titles)} 条），拆半重试后仍截断，"
+                    f"本批按失败处理（下轮重试）"
+                )
+                return None
+
+            mid = len(titles) // 2
+            print(
+                f"[AI筛选] 输出被截断（{len(titles)} 条，finish_reason=length），"
+                f"拆为 {mid} + {len(titles) - mid} 重试"
+            )
+            left = self.classify_batch(titles[:mid], tags, interests_content, _depth + 1)
+            right = self.classify_batch(titles[mid:], tags, interests_content, _depth + 1)
+            if left is None or right is None:
+                return None
+            return left + right
         except Exception as e:
             print(f"[AI筛选] 分类请求失败: {type(e).__name__}: {e}")
             return None

@@ -48,6 +48,8 @@ class AIClient:
                 f"当前为 {type(self.extra_params).__name__}，已忽略"
             )
             self.extra_params = {}
+        # 最近一次调用的结束原因，length 表示输出被 max_tokens 截断
+        self.last_finish_reason = None
 
     def chat(
         self,
@@ -105,6 +107,9 @@ class AIClient:
         # 调用 LiteLLM
         response = completion(**params)
 
+        # 记录 finish_reason：length 表示输出被 max_tokens 截断（JSON 会残缺）
+        self.last_finish_reason = self._pick(response.choices[0], "finish_reason")
+
         # 记录本次调用的 token 用量（成本归因用）
         self._log_usage(response, messages, params, stage)
 
@@ -160,7 +165,8 @@ class AIClient:
                 f"prompt={prompt_tokens if prompt_tokens is not None else '?'} "
                 f"completion={completion_tokens if completion_tokens is not None else '?'} "
                 f"cached={cached if cached is not None else '?'} "
-                f"chars={prompt_chars} max_tokens={params.get('max_tokens', '-')}"
+                f"chars={prompt_chars} max_tokens={params.get('max_tokens', '-')} "
+                f"finish={self.last_finish_reason or '-'}"
             )
         except Exception:
             # 用量统计属于可观测性，任何异常都不得影响正常调用
