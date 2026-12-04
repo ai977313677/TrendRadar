@@ -152,8 +152,11 @@ class AIClient:
                 len(m.get("content") or "") for m in messages if isinstance(m, dict)
             )
 
+            # 实际计费的模型（LiteLLM fallback 命中时会与请求的 model 不同）
+            actual_model = self._pick(response, "model") or "-"
+
             print(
-                f"[AI用量] stage={stage} model={params.get('model')} "
+                f"[AI用量] stage={stage} model={params.get('model')} actual={actual_model} "
                 f"prompt={prompt_tokens if prompt_tokens is not None else '?'} "
                 f"completion={completion_tokens if completion_tokens is not None else '?'} "
                 f"cached={cached if cached is not None else '?'} "
