@@ -387,12 +387,12 @@
       ],
       "counter_signals": [
         "算力投资增长但实际利用率不足",
-        "训练需求增速放缓导致算力供给过剩",
-        "推理成本快速下降削弱大规模算力扩张的必要性",
-        "主要云厂商削减 AI 相关资本开支",
-        "供应链瓶颈缓解后竞争格局重新洗牌"
+        "模型效率提升降低新增算力需求",
+        "数据中心建设速度超过商业需求",
+        "芯片供应改善导致投资周期调整",
+        "基础设施投入无法转化为合理回报"
       ],
-      "observation_purpose": "理解全球 AI 竞争的底层基础设施逻辑，识别算力、芯片和数据中心产业链的变化趋势与机会。",
+      "observation_purpose": "理解 AI 产业竞争的基础设施约束，发现算力、电力、能源和软件服务之间的传导关系。",
       "initial_state": {
         "status": "待建立基线",
         "current_judgment": null,
@@ -401,8 +401,350 @@
         "evidence_against": [],
         "baseline": null,
         "last_reviewed": null,
-        "next_action": "建立算力投资、供给和成本基线"
+        "next_action": "建立全球算力投资和供需基线"
+      }
+    },
+    {
+      "id": "power-storage-transition",
+      "topic": "电力、储能与能源转型",
+      "layer": "战略观察",
+      "priority": 8,
+      "core_question": "电力需求、能源结构和电网基础设施变化是否正在创造新的能源投资与技术机会？",
+      "scope": [
+        "电力供需",
+        "电网建设",
+        "储能",
+        "新能源消纳",
+        "电力市场化",
+        "AI 数据中心能源需求",
+        "能源安全"
+      ],
+      "watch_signals": [
+        "AI 数据中心和工业用电需求变化",
+        "电网扩容和基础设施投资",
+        "储能技术成本和商业模式变化",
+        "新能源消纳和限电情况",
+        "电力市场交易机制变化",
+        "跨区域输电和能源配置政策",
+        "新型储能项目商业化进展",
+        "能源供需和区域电力瓶颈"
+      ],
+      "verification_metrics": [
+        "全社会用电量",
+        "电力负荷变化",
+        "电网投资规模",
+        "新能源利用率",
+        "储能装机量",
+        "储能系统成本",
+        "电力市场交易价格",
+        "数据中心用电需求"
+      ],
+      "counter_signals": [
+        "电力需求增长低于预期",
+        "储能经济性无法成立",
+        "电网建设无法形成有效投资回报",
+        "新能源消纳能力改善",
+        "政策调整改变项目收益预期"
+      ],
+      "observation_purpose": "理解能源基础设施变化及其对光伏、储能、制造业和 AI 算力产业的影响。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立电力供需、储能成本和电网投资基线"
+      }
+    },
+    {
+      "id": "global-industrial-restructuring",
+      "topic": "全球产业链与制造业重构",
+      "layer": "战略观察",
+      "priority": 9,
+      "core_question": "全球供应链、制造业布局和技术竞争是否正在发生结构性调整？",
+      "scope": [
+        "全球供应链",
+        "制造业区域转移",
+        "产业链自主化",
+        "关键原材料",
+        "贸易壁垒",
+        "制造业自动化",
+        "区域产业竞争"
+      ],
+      "watch_signals": [
+        "跨国企业调整生产基地和供应链布局",
+        "关键原材料供应变化",
+        "制造业回流和区域化生产政策",
+        "关税及贸易限制变化",
+        "产业链上下游企业迁移",
+        "全球制造业投资方向变化",
+        "新兴制造业国家竞争力变化"
+      ],
+      "verification_metrics": [
+        "制造业 PMI",
+        "跨境直接投资",
+        "制造业资本开支",
+        "进出口数据",
+        "关键原材料价格",
+        "供应链交付周期",
+        "产业区域集中度",
+        "贸易限制措施数量"
+      ],
+      "counter_signals": [
+        "企业没有实际调整生产布局",
+        "供应链转移成本高于预期",
+        "贸易限制措施出现缓和",
+        "原有供应链体系继续保持竞争优势",
+        "区域化生产未能形成经济效益"
+      ],
+      "observation_purpose": "理解全球制造业竞争格局和产业链价值转移，识别新能源、软件和工业技术领域的潜在机会与风险。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立全球制造业布局和供应链基线"
+      }
+    },
+    {
+      "id": "global-economy-policy",
+      "topic": "全球经济、贸易与产业政策",
+      "layer": "战略观察",
+      "priority": 10,
+      "core_question": "全球宏观经济、货币财政政策和产业政策正在如何影响资本流动、产业投资和企业经营？",
+      "scope": [
+        "全球经济周期",
+        "货币政策",
+        "财政政策",
+        "贸易政策",
+        "产业补贴",
+        "国际关税",
+        "能源和科技政策"
+      ],
+      "watch_signals": [
+        "主要经济体货币政策和利率变化",
+        "财政支出方向及规模变化",
+        "产业补贴和税收政策",
+        "贸易关税和市场准入政策",
+        "新能源和 AI 产业政策",
+        "全球经济增长预期变化",
+        "主要经济体之间的政策协调与冲突"
+      ],
+      "verification_metrics": [
+        "GDP 增速",
+        "通胀率",
+        "主要央行利率",
+        "财政赤字",
+        "贸易额",
+        "制造业 PMI",
+        "产业补贴规模",
+        "跨境投资规模"
+      ],
+      "counter_signals": [
+        "政策宣布但未落实",
+        "宏观预期与实际经济数据出现背离",
+        "政策执行力度低于预期",
+        "市场对政策变化的反应逐渐减弱",
+        "不同经济体政策方向相互抵消"
+      ],
+      "observation_purpose": "理解宏观环境如何影响产业周期、企业投资、全球贸易和个人职业机会。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立主要经济体和产业政策基线"
+      }
+    },
+    {
+      "id": "demographics-employment",
+      "topic": "人口、就业与社会结构变化",
+      "layer": "认知观察",
+      "priority": 11,
+      "core_question": "人口结构、劳动力市场和社会组织方式的变化将如何影响职业、消费和经济结构？",
+      "scope": [
+        "人口老龄化",
+        "劳动年龄人口",
+        "就业结构",
+        "AI 对就业的影响",
+        "教育和技能变化",
+        "远程工作",
+        "社会保障"
+      ],
+      "watch_signals": [
+        "人口出生率和年龄结构变化",
+        "劳动力供需结构变化",
+        "不同职业的招聘和失业情况",
+        "AI 对不同职业任务的替代与增强",
+        "教育和职业培训需求变化",
+        "远程办公和灵活就业发展",
+        "劳动制度和社会保障政策变化",
+        "年轻群体消费与生活方式变化"
+      ],
+      "verification_metrics": [
+        "劳动参与率",
+        "失业率",
+        "年龄结构",
+        "劳动生产率",
+        "岗位招聘数据",
+        "工资增长",
+        "职业技能需求",
+        "灵活就业比例"
+      ],
+      "counter_signals": [
+        "自动化没有带来预期的岗位替代",
+        "新岗位创造抵消部分传统岗位减少",
+        "人口结构变化未明显传导至产业需求",
+        "不同国家和地区呈现不同趋势",
+        "短期就业波动被误判为长期结构变化"
+      ],
+      "observation_purpose": "建立超越技术行业的社会认知，理解长期劳动力、消费需求和职业结构变化。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集人口、就业和劳动力结构数据"
+      }
+    },
+    {
+      "id": "emerging-tech-signals",
+      "topic": "新兴技术与未来产业弱信号",
+      "layer": "认知观察",
+      "priority": 12,
+      "core_question": "哪些尚未成为主流的技术和产业方向，可能在未来改变现有产业格局或创造新的机会？",
+      "scope": [
+        "机器人",
+        "具身智能",
+        "新型计算架构",
+        "先进材料",
+        "生物技术",
+        "新型能源技术",
+        "量子技术",
+        "新兴软件范式"
+      ],
+      "watch_signals": [
+        "实验室成果进入工程验证阶段",
+        "新技术出现连续的性能突破",
+        "早期技术获得持续资本投入",
+        "新兴技术开始出现商业化案例",
+        "多个独立团队在相近方向取得进展",
+        "新技术开始改变现有成本结构",
+        "相关人才需求和产业投资增加"
+      ],
+      "verification_metrics": [
+        "技术性能指标",
+        "实验室到产业化的转化进度",
+        "单位成本变化",
+        "产业投资规模",
+        "实际商业订单",
+        "专利与研发活动",
+        "相关岗位需求",
+        "技术成熟度"
+      ],
+      "counter_signals": [
+        "实验室成果无法稳定复现",
+        "技术指标改善但经济性不成立",
+        "资本投入没有转化为实际应用",
+        "产业化进度长期停滞",
+        "出现更具成本优势的替代技术"
+      ],
+      "observation_purpose": "发现主流媒体和现有职业视野之外的潜在技术方向，提前建立对未来产业的认知。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立新兴技术观察基线，避免对单一热点过度投入"
+      }
+    },
+    {
+      "id": "global-political-landscape",
+      "topic": "全球政治局势与国际秩序变化",
+      "layer": "认知观察",
+      "priority": 13,
+      "core_question": "主要国家之间的政治关系、战略竞争和国际秩序变化，将如何影响全球经济、技术、能源和产业链？",
+      "scope": [
+        "主要经济体外交关系",
+        "大国战略竞争",
+        "国际冲突与安全局势",
+        "国际组织和多边机制",
+        "区域合作与联盟变化",
+        "国际制裁",
+        "地缘政治与全球治理"
+      ],
+      "watch_signals": [
+        "主要国家外交政策和战略方向变化",
+        "重要国际协议和外交谈判进展",
+        "国际冲突、停火和局势升级",
+        "国际制裁和出口管制变化",
+        "主要国家之间的科技和产业竞争政策",
+        "国际组织规则和全球治理机制变化",
+        "区域经济与安全合作关系调整",
+        "地缘政治事件对能源和供应链的实际影响"
+      ],
+      "verification_metrics": [
+        "官方外交声明和政策文件",
+        "国际协议及执行情况",
+        "制裁和出口管制清单变化",
+        "国际贸易数据",
+        "能源和关键原材料供应变化",
+        "跨境投资变化",
+        "主要国家政策协调情况"
+      ],
+      "counter_signals": [
+        "强硬政治表态没有转化为实际政策行动",
+        "外交谈判缓解原有冲突",
+        "国际贸易和供应链保持稳定",
+        "市场对地缘政治风险的反应逐渐减弱",
+        "短期事件被误判为国际秩序长期变化"
+      ],
+      "observation_purpose": "建立全球政治和国际关系视野，理解政治变化如何通过贸易、能源、科技、资本和供应链传导至现实产业。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立主要国家、区域关系和关键政策基线"
       }
     }
-  ]
+  ],
+  "daily_update_policy": {
+    "max_new_evidence_per_topic": 5,
+    "allow_new_topic_suggestions": true,
+    "new_topic_requires_human_confirmation": true,
+    "no_evidence_action": "保持原判断，不更新结论",
+    "duplicate_evidence_action": "合并，不重复累计",
+    "contradictory_evidence_action": "同时记录支持和反向证据，重新评估置信度",
+    "single_news_judgment_change": "原则上不允许，除非出现具有决定性的高等级证据",
+    "require_source_and_date": true,
+    "require_evidence_type": true,
+    "require_change_reason": true
+  },
+  "monthly_review_policy": {
+    "review_all_topics": true,
+    "allow_priority_adjustment": true,
+    "allow_topic_merge": true,
+    "allow_topic_split": true,
+    "allow_topic_archive": true,
+    "require_human_confirmation_for_new_topics": true,
+    "archive_requires_reason": true
+  }
 }
