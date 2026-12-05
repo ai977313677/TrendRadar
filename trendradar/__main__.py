@@ -525,6 +525,18 @@ class NewsAnalyzer:
             # 关闭时（enrich.enabled false 或 roles.enrich 未绑定）零抓取零 AI 调用
             self._ensure_enrich(ai_stats, ai_rss_stats)
 
+            # 输入规模日志（定制）：分析质量异常时可直接核对输入量
+            try:
+                hot_groups = len(ai_stats or [])
+                hot_count = sum(
+                    int(s.get("count") or len(s.get("titles") or []))
+                    for s in (ai_stats or [])
+                )
+            except Exception:
+                hot_groups, hot_count = len(ai_stats or []), 0
+            rss_count = len(ai_rss_stats) if ai_rss_stats else 0
+            print(f"[AI] 分析输入: 热榜 {hot_groups} 组/{hot_count} 条, RSS {rss_count} 条")
+
             result = analyzer.analyze(
                 stats=ai_stats,
                 rss_stats=ai_rss_stats,
