@@ -567,6 +567,9 @@ def _load_ai_filter_config(config_data: Dict) -> Dict:
     return {
         "BATCH_SIZE": ai_filter.get("batch_size", 200),
         "BATCH_INTERVAL": ai_filter.get("batch_interval", 5),
+        # 输出被截断时的拆半重试上限（推理型模型需要更深的拆分，见 filter.py）
+        "MAX_SPLIT_DEPTH": ai_filter.get("max_split_depth", 5),
+        "MIN_SPLIT_SIZE": ai_filter.get("min_split_size", 4),
         "INTERESTS_FILE": ai_filter.get("interests_file"),  # None = 使用默认 config/ai_interests.txt
         "PROMPT_FILE": ai_filter.get("prompt_file", "prompt.txt"),
         "EXTRACT_PROMPT_FILE": ai_filter.get("extract_prompt_file", "extract_prompt.txt"),

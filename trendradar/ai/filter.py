@@ -51,6 +51,10 @@ class AIFilter:
         # 每批条数：输出 token 随条数线性增长（实测 15~60 token/条），
         # 批越小越不可能被 max_tokens 截断；max_tokens 只作安全网
         self.batch_size = filter_config.get("BATCH_SIZE", 40)
+        # 输出被截断时的拆半重试上限：推理型模型（如 deepseek-flash）单次调用的
+        # 推理开销接近固定值，仅靠较少层级的拆分仍会截断，故允许拆到几条为止
+        self.max_split_depth = max(1, int(filter_config.get("MAX_SPLIT_DEPTH", 5) or 5))
+        self.min_split_size = max(1, int(filter_config.get("MIN_SPLIT_SIZE", 4) or 4))
         # 结构化输出：让模型直接返回 JSON，减少解释性文字导致的截断
         self.json_mode = bool(filter_config.get("JSON_MODE", True))
         self.get_time_func = get_time_func
@@ -410,14 +414,15 @@ class AIFilter:
             results = self._parse_classify_response(response, titles, tags)
 
             # 输出被 max_tokens 截断时 JSON 必然残缺，解析结果不能当"无匹配"，
-            # 否则这批条目会被标记已分析并永久丢弃。拆半重试，最多两级。
+            # 否则这批条目会被标记已分析并永久丢弃。拆半重试，直到达到深度/最小条数上限。
             if getattr(self.client, "last_finish_reason", None) != "length":
                 return results
 
-            if _depth >= 2 or len(titles) <= 10:
+            if _depth >= self.max_split_depth or len(titles) <= self.min_split_size:
                 print(
-                    f"[AI筛选] 输出被截断（{len(titles)} 条），拆半重试后仍截断，"
-                    f"本批按失败处理（下轮重试）"
+                    f"[AI筛选] 输出被截断（{len(titles)} 条，depth={_depth}），"
+                    f"已达到拆分上限仍截断，本批按失败处理（下轮重试）。"
+                    f"建议：为筛选角色更换非推理模型，或提高其 max_tokens / 调小 ai_filter.batch_size"
                 )
                 return None
 
