@@ -1,0 +1,803 @@
+我建议将这份观察清单设计成一个真正可持续维护的状态文件，而不是简单的主题列表。
+
+这次共配置 13 个长期观察主题，其中新增「全球政治局势」。
+
+设计上遵循几个原则：
+
+* 不预设任何趋势结论。
+
+* 每个主题都有明确的核心问题和观察边界。
+
+* 关注信号尽可能具体，便于 AI 匹配每日新闻。
+
+* 验证指标必须能够持续观察。
+
+* 正向和反向证据同时记录，避免 AI 自我强化。
+
+* 初始判断统一为空，等待真实信息建立基线。
+
+### watchlist.json
+
+JSON · 13 个观察主题
+
+```json
+
+{
+  "schema_version": "1.0",
+  "watchlist_name": "Personal Strategic Intelligence Watchlist",
+  "created_at": "2026-12-05",
+  "updated_at": "2026-12-05",
+  "review_cycle": {
+    "daily": "更新证据与判断状态",
+    "monthly": "复盘、调整、合并或新增观察主题",
+    "quarterly": "评估观察主题的长期价值"
+  },
+  "global_rules": {
+    "principles": [
+      "观察主题是待验证的问题，不是预设结论",
+      "事实、推论和假设必须明确区分",
+      "正向证据和反向证据必须同时记录",
+      "没有新证据时保持原判断，不得为了更新而更新",
+      "单条新闻不得轻易改变长期判断",
+      "观察主题不等于新闻关键词，允许识别未预先列出的相关信号",
+      "不得因为某个主题长期没有新闻就自动认定其不重要",
+      "所有判断必须保留来源和时间，确保可追溯"
+    ],
+    "status_options": [
+      "待建立基线",
+      "观察中",
+      "得到支持",
+      "出现反证",
+      "判断调整",
+      "判断失效",
+      "暂时静默",
+      "已归档"
+    ],
+    "evidence_types": [
+      "支持证据",
+      "反向证据",
+      "背景证据",
+      "弱信号"
+    ],
+    "confidence_levels": [
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "observations": [
+    {
+      "id": "ai-agent-engineering",
+      "topic": "AI Agent 与软件工程范式变化",
+      "layer": "核心观察",
+      "priority": 1,
+      "core_question": "AI Agent 是否正在改变软件工程的开发、测试、部署和交付模式？",
+      "scope": [
+        "Agent 自主执行能力",
+        "多 Agent 协作",
+        "任务规划与工具调用",
+        "代码生成与自动化测试",
+        "软件工程工作流变化",
+        "企业级 Agent 应用"
+      ],
+      "watch_signals": [
+        "Agent 能够独立完成复杂软件工程任务的实际案例",
+        "Agent 在代码修改、测试、调试和部署方面的能力变化",
+        "多 Agent 协作框架及其实际应用",
+        "Agent 长时间运行的可靠性和任务成功率",
+        "企业将 Agent 引入生产环境的案例",
+        "软件开发流程和团队组织方式变化"
+      ],
+      "verification_metrics": [
+        "复杂任务端到端成功率",
+        "人工干预次数",
+        "单任务完成成本",
+        "开发周期变化",
+        "生产环境采用案例",
+        "Agent 相关岗位需求"
+      ],
+      "counter_signals": [
+        "复杂任务成功率长期没有改善",
+        "人工审核和修复成本抵消自动化收益",
+        "企业试点无法转化为生产部署",
+        "Agent 执行过程缺乏可靠的状态管理和可追溯性",
+        "安全和权限问题阻碍规模化应用"
+      ],
+      "observation_purpose": "判断软件工程是否出现新的生产力范式，以及工程师应该如何调整自身能力结构。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集初始证据，建立基线"
+      }
+    },
+    {
+      "id": "ai-fullstack-career",
+      "topic": "AI 编程与全栈工程师能力演进",
+      "layer": "核心观察",
+      "priority": 2,
+      "core_question": "AI 正在如何改变前端、Node.js 和全栈工程师的能力要求、岗位价值与职业发展路径？",
+      "scope": [
+        "AI 编程工具",
+        "前端开发范式",
+        "Node.js 与后端工程",
+        "软件架构与系统设计",
+        "工程师能力结构",
+        "招聘和岗位变化"
+      ],
+      "watch_signals": [
+        "企业招聘 JD 中技能要求的变化",
+        "AI 编程工具在实际开发团队中的采用情况",
+        "前端与全栈岗位职责边界变化",
+        "AI 对初级和高级开发岗位的不同影响",
+        "软件工程师从代码实现向系统设计和业务集成转变的案例",
+        "AI 工程、Agent 工程等新岗位出现",
+        "工程师生产力和交付质量变化"
+      ],
+      "verification_metrics": [
+        "前端及全栈岗位招聘数量",
+        "招聘 JD 技能关键词变化",
+        "AI 编程工具企业采用率",
+        "岗位薪资和经验要求变化",
+        "开发交付周期",
+        "AI 工程相关岗位数量"
+      ],
+      "counter_signals": [
+        "AI 编程工具使用率提升但实际交付效率没有改善",
+        "企业仍然大量依赖传统开发岗位结构",
+        "AI 生成代码的维护成本持续偏高",
+        "新技能没有转化为实际招聘需求",
+        "不同地区和行业的岗位变化并不一致"
+      ],
+      "observation_purpose": "判断未来全栈工程师的核心竞争力，识别值得投入时间学习的能力以及可能逐渐商品化的技能。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集招聘和技术采用数据"
+      }
+    },
+    {
+      "id": "mcp-agent-ecosystem",
+      "topic": "MCP 与 Agent 工具生态",
+      "layer": "核心观察",
+      "priority": 3,
+      "core_question": "MCP 及相关工具协议能否形成稳定、广泛采用的 Agent 工具连接生态？",
+      "scope": [
+        "MCP 协议演进",
+        "Agent 工具调用",
+        "工具发现与注册",
+        "身份认证与权限控制",
+        "企业系统集成",
+        "工具生态和标准竞争"
+      ],
+      "watch_signals": [
+        "主流模型和 Agent 平台对 MCP 的支持变化",
+        "MCP 服务端和客户端生态扩展",
+        "企业真实部署和集成案例",
+        "工具调用安全和权限管理标准",
+        "MCP 与其他工具调用协议的竞争或融合",
+        "开发者工具和 SaaS 产品开放 Agent 接口",
+        "工具调用的稳定性和互操作性改善"
+      ],
+      "verification_metrics": [
+        "主流平台支持情况",
+        "活跃 MCP 服务端数量",
+        "企业采用案例",
+        "实际工具调用成功率",
+        "协议兼容性",
+        "相关开发者和招聘需求"
+      ],
+      "counter_signals": [
+        "生态增长但实际生产采用率低",
+        "不同平台之间兼容性持续不足",
+        "安全风险阻碍企业部署",
+        "封闭式 API 或其他协议取代开放连接方式",
+        "协议复杂度增加但开发者收益有限"
+      ],
+      "observation_purpose": "判断 Agent 是否正在形成新的软件能力调用基础设施，以及全栈工程师如何构建可组合、可验证、可被 Agent 调用的开发者能力。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立协议生态和实际采用情况基线"
+      }
+    },
+    {
+      "id": "ai-native-business",
+      "topic": "AI Native 产品与商业模式",
+      "layer": "核心观察",
+      "priority": 4,
+      "core_question": "AI 是否正在催生新的产品形态、用户需求和可持续商业模式？",
+      "scope": [
+        "AI Native SaaS",
+        "AI Agent 产品",
+        "个人开发者产品",
+        "企业 AI 应用",
+        "订阅与按量付费模式",
+        "全球化软件产品"
+      ],
+      "watch_signals": [
+        "具有明确用户需求的 AI Native 产品出现",
+        "AI 产品从概念验证进入规模化商业应用",
+        "新的软件交互和产品使用方式出现",
+        "AI 产品付费转化和留存表现",
+        "小团队利用 AI 实现传统软件团队规模的产品交付",
+        "传统 SaaS 被 AI 原生产品替代或重构",
+        "企业 AI 应用预算和采购方式变化"
+      ],
+      "verification_metrics": [
+        "付费用户数量",
+        "用户留存率",
+        "收入增长",
+        "获客成本",
+        "推理成本",
+        "毛利率",
+        "产品使用频率",
+        "企业续约率"
+      ],
+      "counter_signals": [
+        "产品使用量增长但付费意愿不足",
+        "推理成本长期侵蚀利润",
+        "产品容易被基础模型厂商复制",
+        "用户留存率持续偏低",
+        "AI 功能没有产生可量化的业务收益"
+      ],
+      "observation_purpose": "发现 AI 带来的产品机会，判断个人开发者和小团队可以进入的市场，以及技术能力如何转化为商业价值。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集产品商业化和用户采用案例"
+      }
+    },
+    {
+      "id": "polysilicon-cycle",
+      "topic": "光伏多晶硅产业周期",
+      "layer": "核心观察",
+      "priority": 5,
+      "core_question": "光伏多晶硅产业链的供需、价格、库存和产能变化是否正在形成新的周期拐点？",
+      "scope": [
+        "多晶硅价格",
+        "产业库存",
+        "产能与开工率",
+        "硅片、电池片和组件",
+        "行业竞争格局",
+        "产能出清与技术路线"
+      ],
+      "watch_signals": [
+        "多晶硅价格持续变化",
+        "产业库存变化",
+        "主要企业开工率和减停产情况",
+        "新增产能投产及延期情况",
+        "行业兼并重组和退出事件",
+        "头部企业成本和技术优势变化",
+        "硅片、电池片和组件价格传导",
+        "终端装机需求变化"
+      ],
+      "verification_metrics": [
+        "多晶硅现货及长单价格",
+        "产业库存",
+        "企业开工率",
+        "有效产能",
+        "新增和退出产能",
+        "单位生产成本",
+        "硅片及组件价格",
+        "全球光伏装机量"
+      ],
+      "counter_signals": [
+        "库存下降仅由短期减产造成",
+        "价格上涨无法持续",
+        "新增产能重新释放",
+        "终端需求低于预期",
+        "行业库存再次快速累积",
+        "成本优势变化导致竞争格局重新调整"
+      ],
+      "observation_purpose": "理解光伏产业周期和多晶硅供需变化，识别行业风险、竞争格局变化及产业链机会。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立价格、库存、开工率和产能基线"
+      }
+    },
+    {
+      "id": "energy-industrial-digitalization",
+      "topic": "新能源与工业数字化",
+      "layer": "核心观察",
+      "priority": 6,
+      "core_question": "AI、软件和自动化技术正在如何改变能源及制造业的生产、管理和运营模式？",
+      "scope": [
+        "智慧工厂",
+        "工业软件",
+        "工业 AI",
+        "设备预测性维护",
+        "生产数据平台",
+        "能源管理系统",
+        "工业自动化"
+      ],
+      "watch_signals": [
+        "制造企业引入 AI 生产系统的案例",
+        "工业数据平台和数字孪生应用",
+        "生产过程自动化程度变化",
+        "能源管理和能耗优化系统落地",
+        "工业 Agent 和工作流自动化",
+        "工业软件架构和部署模式变化",
+        "传统制造业务与 AI 系统深度集成"
+      ],
+      "verification_metrics": [
+        "企业数字化投入",
+        "工业 AI 生产部署案例",
+        "设备综合效率 OEE",
+        "单位产品能耗",
+        "生产异常率",
+        "设备停机时间",
+        "人工流程自动化比例",
+        "项目投资回报周期"
+      ],
+      "counter_signals": [
+        "数字化项目停留在展示层面",
+        "数据质量不足导致 AI 系统无法落地",
+        "项目成本高于实际收益",
+        "系统难以与现有工业设备集成",
+        "企业缺乏持续运维和组织配套能力"
+      ],
+      "observation_purpose": "寻找软件工程、AI 和新能源制造业之间的真实交叉机会，判断工业数字化的技术需求和产品切入点。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集工业 AI 和智慧工厂真实落地案例"
+      }
+    },
+    {
+      "id": "global-ai-infrastructure",
+      "topic": "全球 AI 基础设施与算力竞争",
+      "layer": "战略观察",
+      "priority": 7,
+      "core_question": "全球 AI 竞争正在如何改变算力、芯片、数据中心和基础设施的投资与产业格局？",
+      "scope": [
+        "AI 芯片",
+        "GPU 与加速器",
+        "数据中心",
+        "云计算",
+        "模型训练与推理",
+        "算力成本",
+        "全球算力竞争"
+      ],
+      "watch_signals": [
+        "主要 AI 芯片厂商技术和产品变化",
+        "大型云厂商资本开支变化",
+        "全球数据中心建设和区域布局",
+        "训练和推理成本变化",
+        "国产 AI 芯片和算力基础设施进展",
+        "算力供需和供应链限制",
+        "模型能力与算力投入之间的关系",
+        "AI 基础设施商业化模式变化"
+      ],
+      "verification_metrics": [
+        "主要云厂商资本开支",
+        "数据中心建设规模",
+        "GPU 及加速器供应情况",
+        "单位推理成本",
+        "算力租赁价格",
+        "芯片交付周期",
+        "数据中心利用率",
+        "AI 基础设施收入"
+      ],
+      "counter_signals": [
+        "算力投资增长但实际利用率不足",
+        "模型效率提升降低新增算力需求",
+        "数据中心建设速度超过商业需求",
+        "芯片供应改善导致投资周期调整",
+        "基础设施投入无法转化为合理回报"
+      ],
+      "observation_purpose": "理解 AI 产业竞争的基础设施约束，发现算力、电力、能源和软件服务之间的传导关系。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立全球算力投资和供需基线"
+      }
+    },
+    {
+      "id": "power-storage-transition",
+      "topic": "电力、储能与能源转型",
+      "layer": "战略观察",
+      "priority": 8,
+      "core_question": "电力需求、能源结构和电网基础设施变化是否正在创造新的能源投资与技术机会？",
+      "scope": [
+        "电力供需",
+        "电网建设",
+        "储能",
+        "新能源消纳",
+        "电力市场化",
+        "AI 数据中心能源需求",
+        "能源安全"
+      ],
+      "watch_signals": [
+        "AI 数据中心和工业用电需求变化",
+        "电网扩容和基础设施投资",
+        "储能技术成本和商业模式变化",
+        "新能源消纳和限电情况",
+        "电力市场交易机制变化",
+        "跨区域输电和能源配置政策",
+        "新型储能项目商业化进展",
+        "能源供需和区域电力瓶颈"
+      ],
+      "verification_metrics": [
+        "全社会用电量",
+        "电力负荷变化",
+        "电网投资规模",
+        "新能源利用率",
+        "储能装机量",
+        "储能系统成本",
+        "电力市场交易价格",
+        "数据中心用电需求"
+      ],
+      "counter_signals": [
+        "电力需求增长低于预期",
+        "储能经济性无法成立",
+        "电网建设无法形成有效投资回报",
+        "新能源消纳能力改善",
+        "政策调整改变项目收益预期"
+      ],
+      "observation_purpose": "理解能源基础设施变化及其对光伏、储能、制造业和 AI 算力产业的影响。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立电力供需、储能成本和电网投资基线"
+      }
+    },
+    {
+      "id": "global-industrial-restructuring",
+      "topic": "全球产业链与制造业重构",
+      "layer": "战略观察",
+      "priority": 9,
+      "core_question": "全球供应链、制造业布局和技术竞争是否正在发生结构性调整？",
+      "scope": [
+        "全球供应链",
+        "制造业区域转移",
+        "产业链自主化",
+        "关键原材料",
+        "贸易壁垒",
+        "制造业自动化",
+        "区域产业竞争"
+      ],
+      "watch_signals": [
+        "跨国企业调整生产基地和供应链布局",
+        "关键原材料供应变化",
+        "制造业回流和区域化生产政策",
+        "关税及贸易限制变化",
+        "产业链上下游企业迁移",
+        "全球制造业投资方向变化",
+        "新兴制造业国家竞争力变化"
+      ],
+      "verification_metrics": [
+        "制造业 PMI",
+        "跨境直接投资",
+        "制造业资本开支",
+        "进出口数据",
+        "关键原材料价格",
+        "供应链交付周期",
+        "产业区域集中度",
+        "贸易限制措施数量"
+      ],
+      "counter_signals": [
+        "企业没有实际调整生产布局",
+        "供应链转移成本高于预期",
+        "贸易限制措施出现缓和",
+        "原有供应链体系继续保持竞争优势",
+        "区域化生产未能形成经济效益"
+      ],
+      "observation_purpose": "理解全球制造业竞争格局和产业链价值转移，识别新能源、软件和工业技术领域的潜在机会与风险。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立全球制造业布局和供应链基线"
+      }
+    },
+    {
+      "id": "global-economy-policy",
+      "topic": "全球经济、贸易与产业政策",
+      "layer": "战略观察",
+      "priority": 10,
+      "core_question": "全球宏观经济、货币财政政策和产业政策正在如何影响资本流动、产业投资和企业经营？",
+      "scope": [
+        "全球经济周期",
+        "货币政策",
+        "财政政策",
+        "贸易政策",
+        "产业补贴",
+        "国际关税",
+        "能源和科技政策"
+      ],
+      "watch_signals": [
+        "主要经济体货币政策和利率变化",
+        "财政支出方向及规模变化",
+        "产业补贴和税收政策",
+        "贸易关税和市场准入政策",
+        "新能源和 AI 产业政策",
+        "全球经济增长预期变化",
+        "主要经济体之间的政策协调与冲突"
+      ],
+      "verification_metrics": [
+        "GDP 增速",
+        "通胀率",
+        "主要央行利率",
+        "财政赤字",
+        "贸易额",
+        "制造业 PMI",
+        "产业补贴规模",
+        "跨境投资规模"
+      ],
+      "counter_signals": [
+        "政策宣布但未落实",
+        "宏观预期与实际经济数据出现背离",
+        "政策执行力度低于预期",
+        "市场对政策变化的反应逐渐减弱",
+        "不同经济体政策方向相互抵消"
+      ],
+      "observation_purpose": "理解宏观环境如何影响产业周期、企业投资、全球贸易和个人职业机会。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立主要经济体和产业政策基线"
+      }
+    },
+    {
+      "id": "demographics-employment",
+      "topic": "人口、就业与社会结构变化",
+      "layer": "认知观察",
+      "priority": 11,
+      "core_question": "人口结构、劳动力市场和社会组织方式的变化将如何影响职业、消费和经济结构？",
+      "scope": [
+        "人口老龄化",
+        "劳动年龄人口",
+        "就业结构",
+        "AI 对就业的影响",
+        "教育和技能变化",
+        "远程工作",
+        "社会保障"
+      ],
+      "watch_signals": [
+        "人口出生率和年龄结构变化",
+        "劳动力供需结构变化",
+        "不同职业的招聘和失业情况",
+        "AI 对不同职业任务的替代与增强",
+        "教育和职业培训需求变化",
+        "远程办公和灵活就业发展",
+        "劳动制度和社会保障政策变化",
+        "年轻群体消费与生活方式变化"
+      ],
+      "verification_metrics": [
+        "劳动参与率",
+        "失业率",
+        "年龄结构",
+        "劳动生产率",
+        "岗位招聘数据",
+        "工资增长",
+        "职业技能需求",
+        "灵活就业比例"
+      ],
+      "counter_signals": [
+        "自动化没有带来预期的岗位替代",
+        "新岗位创造抵消部分传统岗位减少",
+        "人口结构变化未明显传导至产业需求",
+        "不同国家和地区呈现不同趋势",
+        "短期就业波动被误判为长期结构变化"
+      ],
+      "observation_purpose": "建立超越技术行业的社会认知，理解长期劳动力、消费需求和职业结构变化。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集人口、就业和劳动力结构数据"
+      }
+    },
+    {
+      "id": "emerging-tech-signals",
+      "topic": "新兴技术与未来产业弱信号",
+      "layer": "认知观察",
+      "priority": 12,
+      "core_question": "哪些尚未成为主流的技术和产业方向，可能在未来改变现有产业格局或创造新的机会？",
+      "scope": [
+        "机器人",
+        "具身智能",
+        "新型计算架构",
+        "先进材料",
+        "生物技术",
+        "新型能源技术",
+        "量子技术",
+        "新兴软件范式"
+      ],
+      "watch_signals": [
+        "实验室成果进入工程验证阶段",
+        "新技术出现连续的性能突破",
+        "早期技术获得持续资本投入",
+        "新兴技术开始出现商业化案例",
+        "多个独立团队在相近方向取得进展",
+        "新技术开始改变现有成本结构",
+        "相关人才需求和产业投资增加"
+      ],
+      "verification_metrics": [
+        "技术性能指标",
+        "实验室到产业化的转化进度",
+        "单位成本变化",
+        "产业投资规模",
+        "实际商业订单",
+        "专利与研发活动",
+        "相关岗位需求",
+        "技术成熟度"
+      ],
+      "counter_signals": [
+        "实验室成果无法稳定复现",
+        "技术指标改善但经济性不成立",
+        "资本投入没有转化为实际应用",
+        "产业化进度长期停滞",
+        "出现更具成本优势的替代技术"
+      ],
+      "observation_purpose": "发现主流媒体和现有职业视野之外的潜在技术方向，提前建立对未来产业的认知。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立新兴技术观察基线，避免对单一热点过度投入"
+      }
+    },
+    {
+      "id": "global-political-landscape",
+      "topic": "全球政治局势与国际秩序变化",
+      "layer": "认知观察",
+      "priority": 13,
+      "core_question": "主要国家之间的政治关系、战略竞争和国际秩序变化，将如何影响全球经济、技术、能源和产业链？",
+      "scope": [
+        "主要经济体外交关系",
+        "大国战略竞争",
+        "国际冲突与安全局势",
+        "国际组织和多边机制",
+        "区域合作与联盟变化",
+        "国际制裁",
+        "地缘政治与全球治理"
+      ],
+      "watch_signals": [
+        "主要国家外交政策和战略方向变化",
+        "重要国际协议和外交谈判进展",
+        "国际冲突、停火和局势升级",
+        "国际制裁和出口管制变化",
+        "主要国家之间的科技和产业竞争政策",
+        "国际组织规则和全球治理机制变化",
+        "区域经济与安全合作关系调整",
+        "地缘政治事件对能源和供应链的实际影响"
+      ],
+      "verification_metrics": [
+        "官方外交声明和政策文件",
+        "国际协议及执行情况",
+        "制裁和出口管制清单变化",
+        "国际贸易数据",
+        "能源和关键原材料供应变化",
+        "跨境投资变化",
+        "主要国家政策协调情况"
+      ],
+      "counter_signals": [
+        "强硬政治表态没有转化为实际政策行动",
+        "外交谈判缓解原有冲突",
+        "国际贸易和供应链保持稳定",
+        "市场对地缘政治风险的反应逐渐减弱",
+        "短期事件被误判为国际秩序长期变化"
+      ],
+      "observation_purpose": "建立全球政治和国际关系视野，理解政治变化如何通过贸易、能源、科技、资本和供应链传导至现实产业。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立主要国家、区域关系和关键政策基线"
+      }
+    }
+  ],
+  "daily_update_policy": {
+    "max_new_evidence_per_topic": 5,
+    "allow_new_topic_suggestions": true,
+    "new_topic_requires_human_confirmation": true,
+    "no_evidence_action": "保持原判断，不更新结论",
+    "duplicate_evidence_action": "合并，不重复累计",
+    "contradictory_evidence_action": "同时记录支持和反向证据，重新评估置信度",
+    "single_news_judgment_change": "原则上不允许，除非出现具有决定性的高等级证据",
+    "require_source_and_date": true,
+    "require_evidence_type": true,
+    "require_change_reason": true
+  },
+  "monthly_review_policy": {
+    "review_all_topics": true,
+    "allow_priority_adjustment": true,
+    "allow_topic_merge": true,
+    "allow_topic_split": true,
+    "allow_topic_archive": true,
+    "require_human_confirmation_for_new_topics": true,
+    "archive_requires_reason": true
+  }
+}
+```
+
+### 几个落地时特别重要的注意事项
+
+1\. 不要让 AI 把 `initial_state` 中的 null 自动补成自己的猜测。
+
+首次运行的任务是建立基线，不是给每个主题强行下结论。
+
+2\. 不要把 `watch_signals` 当成硬性关键词。
+
+例如「AI Agent 与软件工程范式变化」，不仅应该召回标题中有 Agent 的新闻，还应该关注 AI 编程工具采用率、软件团队组织变化、企业开发流程自动化等间接信号。
+
+3\. 全球政治局势不要只关注冲突新闻。
+
+更值得关注的是外交关系、政策行动、贸易限制、技术出口管制和能源安全的实际传导。否则很容易变成国际新闻资讯流。
+
+4\. 13 个主题不代表每天都必须有 13 份分析。
+
+没有新证据就保持静默。长期观察的价值在于积累证据，而不是每天生产结论。
+
+5\. 建议给每条证据增加唯一 ID。
+
+后续更新时可以利用新闻 URL、来源和事件标识去重，避免同一事件被不同媒体转载后反复增强 AI 的判断置信度。
+
+我的最后一个建议：你现在先不要继续增加观察主题了。
+
+先让这 13 个主题运行两周，观察 AI 能不能找到真正有价值的信号。之后再根据实际召回情况调整主题，而不是根据想象不断扩充清单。
+
+这份 JSON 是观察主题的初始配置，不代表任何主题已经得到事实验证。
