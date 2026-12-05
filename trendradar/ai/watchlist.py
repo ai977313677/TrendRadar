@@ -10,6 +10,7 @@ TrendRadar 新闻筛选之外的独立「长期观察」层：
 - config/watchlist.json                种子：人工维护的观察主题定义（判断以状态文件为准）
 - ai_intelligence/watchlist.json       运行状态：判断状态数据库（AI 不可直接覆写）
 - ai_intelligence/history/{date}.json  每日快照：回溯用，保留 history_days 天
+- ai_intelligence/evidence.jsonl       证据流水：只追加，cap 淘汰的旧证据也在此保留
 
 闭环：读取状态 → 注入提示词 → AI 输出增量 patch → Python 校验合并 → 保存。
 AI 只产出更新建议（patch），合并由本模块完成——任何 AI 输出错误都不会破坏历史积累。
@@ -39,6 +40,9 @@ PROMPT_FILE = "ai_watchlist_prompt.txt"
 
 STATE_KEY = "ai_intelligence/watchlist.json"
 HISTORY_KEY_PREFIX = "ai_intelligence/history/"
+# 证据流水（只追加，不覆盖）：完整保留历史证据链，
+# watchlist.json 里因 evidence_cap 被淘汰的旧证据在这里依然可查
+EVIDENCE_LOG_KEY = "ai_intelligence/evidence.jsonl"
 
 # 8 种状态（global_rules.status_options），"已归档" 为终态
 STATUS_OPTIONS = [
@@ -379,7 +383,10 @@ class WatchlistManager:
                   + _clip(response, 200))
             return None
 
-        new_state, applied, evidence_added, skipped = self.merge_patch(state, patch, date)
+        evidence_log: List[Dict[str, Any]] = []
+        new_state, applied, evidence_added, skipped = self.merge_patch(
+            state, patch, date, log_sink=evidence_log
+        )
         new_state["updated_at"] = date
         new_state["last_update"] = {
             "date": date,
@@ -390,6 +397,8 @@ class WatchlistManager:
 
         # 无任何更新也要落盘 + 快照：表示“今天已研判过”，避免当天重复消耗模型
         self.save_state(new_state, date)
+        if evidence_log:
+            self._append_evidence_log(evidence_log)
         print(
             f"[长期观察] 更新完成: 应用主题 {applied} 个 / 新增证据 {evidence_added} 条"
             f" / 跳过 {skipped} 条 / 建议 {len(new_state.get('pending_suggestions') or [])} 条待确认"
@@ -401,10 +410,17 @@ class WatchlistManager:
     # ========================================
 
     def merge_patch(
-        self, state: Dict[str, Any], patch: Dict[str, Any], date: str
+        self,
+        state: Dict[str, Any],
+        patch: Dict[str, Any],
+        date: str,
+        log_sink: Optional[List[Dict[str, Any]]] = None,
     ) -> Tuple[Dict[str, Any], int, int, int]:
         """
         校验并合并 AI patch。返回 (新状态, 应用主题数, 新增证据数, 跳过条数)。
+
+        log_sink：可选列表，本批被采纳的证据（含 topic_id/topic）会追加进去，
+        供 run_update 写入 evidence.jsonl 只追加流水。
 
         校验规则：
         - 未知主题 id → 跳过
@@ -459,6 +475,12 @@ class WatchlistManager:
                 st[field] = self._cap_evidence(bucket)
                 added_count += 1
                 changed = True
+                if log_sink is not None:
+                    log_sink.append({
+                        **normalized,
+                        "topic_id": obs.get("id"),
+                        "topic": obs.get("topic"),
+                    })
 
             evidence_added += added_count
 
@@ -557,6 +579,35 @@ class WatchlistManager:
             self._prune_history(date)
         except Exception as e:
             print(f"[长期观察] 状态保存失败: {e}")
+
+    def _append_evidence_log(self, entries: List[Dict[str, Any]]) -> None:
+        """追加证据流水到 ai_intelligence/evidence.jsonl（只追加，不覆盖）
+
+        每行一条：{topic_id, topic, type, content, source, url, event_id, date, merged_at}。
+        只记录 merge_patch 实际采纳的证据（重复/非法证据不进流水）。
+        watchlist.json 里因 evidence_cap 被淘汰的旧证据在此完整保留，
+        用于回溯“哪些证据促成了判断变化”。失败不影响主流程。
+        """
+        try:
+            merged_at = str(self.get_time_func())
+            lines = "".join(
+                json.dumps({**e, "merged_at": merged_at}, ensure_ascii=False) + "\n"
+                for e in entries
+            )
+            data_dir = getattr(self.storage, "data_dir", None)
+            if data_dir:
+                # 本地后端：文件追加，历史行不动
+                path = Path(data_dir) / "json" / "ai_intelligence" / "evidence.jsonl"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(lines)
+            else:
+                # 其它后端无 append 语义：读旧内容拼接后覆盖（对调用方仍是只追加）
+                old = self.storage.load_json_report(EVIDENCE_LOG_KEY) or ""
+                self.storage.save_json_report(EVIDENCE_LOG_KEY, old + lines)
+            print(f"[长期观察] 证据流水已追加 {len(entries)} 条 → {EVIDENCE_LOG_KEY}")
+        except Exception as e:
+            print(f"[长期观察] 证据流水追加失败（不影响主流程）: {e}")
 
     def _prune_history(self, today: str) -> None:
         """按天清理历史快照（仅本地后端支持；远端后端静默跳过）"""
