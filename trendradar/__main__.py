@@ -317,6 +317,44 @@ class NewsAnalyzer:
                 traceback.print_exc()
             return [], None
 
+    def _persist_or_restore_ai(self, ai_result, ai_diff) -> Tuple[Any, Optional[Dict]]:
+        """AI 分析结果持久化（定制 G6）
+
+        分析成功 → 快照写入 ai_analysis/latest.json；
+        本轮无新结果（未到分析窗口/分析失败）→ 回载快照，
+        JSON 持续展示上一次分析，直至下一次分析成功覆盖。
+
+        Returns:
+            (ai_result, ai_diff)：回载时 ai_result 为 PersistedAIAnalysis 快照对象
+        """
+        try:
+            storage = self.ctx.get_storage_manager()
+            key = "ai_analysis/latest.json"
+            if ai_result is not None and getattr(ai_result, "success", False):
+                from trendradar.report.json_exporter import _ai_blocks
+                now = self.ctx.get_time()
+                payload = {
+                    "generatedAt": now.strftime("%m-%d %H:%M"),
+                    "generatedAtIso": now.isoformat(),
+                    "aiBlocks": _ai_blocks(ai_result),
+                    "aiDiff": ai_diff,
+                }
+                storage.save_json_report(key, json.dumps(payload, ensure_ascii=False, indent=2))
+                return ai_result, ai_diff
+
+            raw = storage.load_json_report(key)
+            if not raw:
+                return ai_result, ai_diff
+            payload = json.loads(raw)
+            if not payload.get("aiBlocks"):
+                return ai_result, ai_diff
+            from trendradar.report.json_exporter import PersistedAIAnalysis
+            print(f"[AI] 本轮未执行分析，JSON 沿用上次结果（{payload.get('generatedAt')}）")
+            return PersistedAIAnalysis(payload), payload.get("aiDiff")
+        except Exception as e:
+            print(f"[AI] 分析快照持久化/回载失败: {e}")
+            return ai_result, ai_diff
+
     def _run_ai_diff(self, ai_result) -> Optional[Dict]:
         """AI 分析趋势对比（定制 G4，§7.4）
 
@@ -1006,6 +1044,8 @@ class NewsAnalyzer:
                 **self._load_cached_summaries(stats, rss_items, new_titles),
                 **(self._enrich_summaries or {}),
             }
+            # AI 分析持久化（定制 G6）：分析成功落快照，非分析轮次回载，JSON 常驻展示
+            ai_result, ai_diff = self._persist_or_restore_ai(ai_result, ai_diff)
             self.ctx.export_json(
                 now=self.ctx.get_time(),
                 report_mode=mode,

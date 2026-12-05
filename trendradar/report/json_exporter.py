@@ -107,6 +107,25 @@ def _ai_blocks(ai_result: Any) -> List[Dict[str, str]]:
     return blocks
 
 
+class PersistedAIAnalysis:
+    """上一轮成功分析的持久化快照（定制 G6）
+
+    非分析轮次复用最近一次成功分析：属性与 AIAnalysisResult 对齐，
+    供 _ai_blocks() 直接读取；generated_at 用于 index.json 标注新鲜度。
+    """
+
+    def __init__(self, payload: Dict[str, Any]):
+        self.success = True
+        self.generated_at = str(payload.get("generatedAt") or "")
+        title_to_attr = {title: attr for attr, title in _AI_BLOCK_FIELDS}
+        for attr, _title in _AI_BLOCK_FIELDS:
+            setattr(self, attr, "")
+        for block in payload.get("aiBlocks") or []:
+            attr = title_to_attr.get(block.get("title"))
+            if attr:
+                setattr(self, attr, str(block.get("content") or ""))
+
+
 def _merge_timeline(base: Optional[List[Dict]], extra: Optional[List[Dict]]) -> List[Dict]:
     """按时间点合并两条排名时间线（同时间点后者优先）"""
     merged: Dict[str, Any] = {}
@@ -193,6 +212,8 @@ class JsonExporter:
             "sources": self._sources(standalone_data),
             "aiBlocks": ai_blocks,
             "aiDiff": ai_diff,
+            "aiGeneratedAt": ai_result.generated_at if isinstance(ai_result, PersistedAIAnalysis) else None,
+            "aiPersisted": isinstance(ai_result, PersistedAIAnalysis),
             "counts": self._counts_payload(counts),
         }
 
@@ -342,11 +363,13 @@ class JsonExporter:
 
         run_time = now.strftime("%H:%M")
         runs = [r for r in runs if r.get("time") != run_time]
+        # 回载的持久化分析不写入 run 历史（该轮并未真正执行分析，index.json 已单独标注）
+        run_is_persisted = isinstance(ai_result, PersistedAIAnalysis)
         runs.append({
             "time": run_time,
             "counts": self._counts_payload(counts),
-            "aiBlocks": _ai_blocks(ai_result),
-            "aiDiff": ai_diff,
+            "aiBlocks": [] if run_is_persisted else _ai_blocks(ai_result),
+            "aiDiff": None if run_is_persisted else ai_diff,
         })
         runs.sort(key=lambda r: r.get("time", ""))
 
