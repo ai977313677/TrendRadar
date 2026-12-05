@@ -373,6 +373,7 @@ AI_ROLE_ENRICH = "enrich"
 AI_ROLE_ANALYSIS = "analysis"
 AI_ROLE_TRANSLATION = "translation"
 AI_ROLE_DIFF = "diff"
+AI_ROLE_WATCHLIST = "watchlist"  # 长期观察清单更新（定制 G7）
 
 # 档案可覆盖的全局键白名单（api_key 单独处理，见 _resolve_ai_config）
 _PROFILE_OVERRIDE_KEYS = (
@@ -393,10 +394,11 @@ def _load_ai_config(config_data: Dict) -> Dict:
 
     timeout_env = _get_env_int_or_none("AI_TIMEOUT")
 
-    # 角色化档案（定制 G1）：profiles 非空时，diff 角色默认绑 strong（定制 G4）
+    # 角色化档案（定制 G1）：profiles 非空时，diff / watchlist 角色默认绑 strong（定制 G4 / G7）
     roles = dict(ai_config.get("roles", {}) or {})
     if ai_config.get("profiles"):
         roles.setdefault(AI_ROLE_DIFF, "strong")
+        roles.setdefault(AI_ROLE_WATCHLIST, "strong")
 
     # AI 分析趋势对比开关（定制 G4，§7.4）
     ai_diff = ai_config.get("ai_diff", {}) or {}
@@ -490,6 +492,25 @@ def _load_ai_analysis_config(config_data: Dict) -> Dict:
         "SEARCH_SUMMARY_MAX_CHARS": ai_config.get("search_summary_max_chars", 300),
         "INCLUDE_RANK_TIMELINE": ai_config.get("include_rank_timeline", False),
         "INCLUDE_STANDALONE": ai_config.get("include_standalone", False),
+        # 长期观察清单（定制 G7，连续研判）：分析成功后结合当日新闻更新长期判断
+        # 模型走 ai.roles.watchlist 绑定的档案（profiles 非空时默认 strong）
+        "WATCHLIST": _load_watchlist_config(ai_config),
+    }
+
+
+def _load_watchlist_config(ai_config: Dict) -> Dict:
+    """加载长期观察清单配置（定制 G7；嵌套于 ai_analysis.watchlist）"""
+    watchlist = ai_config.get("watchlist", {}) or {}
+
+    enabled_env = _get_env_bool("AI_WATCHLIST_ENABLED")
+
+    return {
+        # 默认启用（种子文件缺失时自动跳过，无副作用）
+        "ENABLED": enabled_env if enabled_env is not None else watchlist.get("enabled", True),
+        "NEWS_LIMIT": watchlist.get("news_limit", 150),
+        "MAX_EVIDENCE_PER_TOPIC": watchlist.get("max_evidence_per_topic", 5),
+        "EVIDENCE_CAP": watchlist.get("evidence_cap", 10),
+        "HISTORY_DAYS": watchlist.get("history_days", 30),
     }
 
 

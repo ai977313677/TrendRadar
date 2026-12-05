@@ -1,0 +1,408 @@
+{
+  "schema_version": "1.0",
+  "watchlist_name": "Personal Strategic Intelligence Watchlist",
+  "created_at": "2026-12-05",
+  "updated_at": "2026-12-05",
+  "review_cycle": {
+    "daily": "更新证据与判断状态",
+    "monthly": "复盘、调整、合并或新增观察主题",
+    "quarterly": "评估观察主题的长期价值"
+  },
+  "global_rules": {
+    "principles": [
+      "观察主题是待验证的问题，不是预设结论",
+      "事实、推论和假设必须明确区分",
+      "正向证据和反向证据必须同时记录",
+      "没有新证据时保持原判断，不得为了更新而更新",
+      "单条新闻不得轻易改变长期判断",
+      "观察主题不等于新闻关键词，允许识别未预先列出的相关信号",
+      "不得因为某个主题长期没有新闻就自动认定其不重要",
+      "所有判断必须保留来源和时间，确保可追溯"
+    ],
+    "status_options": [
+      "待建立基线",
+      "观察中",
+      "得到支持",
+      "出现反证",
+      "判断调整",
+      "判断失效",
+      "暂时静默",
+      "已归档"
+    ],
+    "evidence_types": [
+      "支持证据",
+      "反向证据",
+      "背景证据",
+      "弱信号"
+    ],
+    "confidence_levels": [
+      "低",
+      "中",
+      "高"
+    ]
+  },
+  "observations": [
+    {
+      "id": "ai-agent-engineering",
+      "topic": "AI Agent 与软件工程范式变化",
+      "layer": "核心观察",
+      "priority": 1,
+      "core_question": "AI Agent 是否正在改变软件工程的开发、测试、部署和交付模式？",
+      "scope": [
+        "Agent 自主执行能力",
+        "多 Agent 协作",
+        "任务规划与工具调用",
+        "代码生成与自动化测试",
+        "软件工程工作流变化",
+        "企业级 Agent 应用"
+      ],
+      "watch_signals": [
+        "Agent 能够独立完成复杂软件工程任务的实际案例",
+        "Agent 在代码修改、测试、调试和部署方面的能力变化",
+        "多 Agent 协作框架及其实际应用",
+        "Agent 长时间运行的可靠性和任务成功率",
+        "企业将 Agent 引入生产环境的案例",
+        "软件开发流程和团队组织方式变化"
+      ],
+      "verification_metrics": [
+        "复杂任务端到端成功率",
+        "人工干预次数",
+        "单任务完成成本",
+        "开发周期变化",
+        "生产环境采用案例",
+        "Agent 相关岗位需求"
+      ],
+      "counter_signals": [
+        "复杂任务成功率长期没有改善",
+        "人工审核和修复成本抵消自动化收益",
+        "企业试点无法转化为生产部署",
+        "Agent 执行过程缺乏可靠的状态管理和可追溯性",
+        "安全和权限问题阻碍规模化应用"
+      ],
+      "observation_purpose": "判断软件工程是否出现新的生产力范式，以及工程师应该如何调整自身能力结构。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集初始证据，建立基线"
+      }
+    },
+    {
+      "id": "ai-fullstack-career",
+      "topic": "AI 编程与全栈工程师能力演进",
+      "layer": "核心观察",
+      "priority": 2,
+      "core_question": "AI 正在如何改变前端、Node.js 和全栈工程师的能力要求、岗位价值与职业发展路径？",
+      "scope": [
+        "AI 编程工具",
+        "前端开发范式",
+        "Node.js 与后端工程",
+        "软件架构与系统设计",
+        "工程师能力结构",
+        "招聘和岗位变化"
+      ],
+      "watch_signals": [
+        "企业招聘 JD 中技能要求的变化",
+        "AI 编程工具在实际开发团队中的采用情况",
+        "前端与全栈岗位职责边界变化",
+        "AI 对初级和高级开发岗位的不同影响",
+        "软件工程师从代码实现向系统设计和业务集成转变的案例",
+        "AI 工程、Agent 工程等新岗位出现",
+        "工程师生产力和交付质量变化"
+      ],
+      "verification_metrics": [
+        "前端及全栈岗位招聘数量",
+        "招聘 JD 技能关键词变化",
+        "AI 编程工具企业采用率",
+        "岗位薪资和经验要求变化",
+        "开发交付周期",
+        "AI 工程相关岗位数量"
+      ],
+      "counter_signals": [
+        "AI 编程工具使用率提升但实际交付效率没有改善",
+        "企业仍然大量依赖传统开发岗位结构",
+        "AI 生成代码的维护成本持续偏高",
+        "新技能没有转化为实际招聘需求",
+        "不同地区和行业的岗位变化并不一致"
+      ],
+      "observation_purpose": "判断未来全栈工程师的核心竞争力，识别值得投入时间学习的能力以及可能逐渐商品化的技能。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集招聘和技术采用数据"
+      }
+    },
+    {
+      "id": "mcp-agent-ecosystem",
+      "topic": "MCP 与 Agent 工具生态",
+      "layer": "核心观察",
+      "priority": 3,
+      "core_question": "MCP 及相关工具协议能否形成稳定、广泛采用的 Agent 工具连接生态？",
+      "scope": [
+        "MCP 协议演进",
+        "Agent 工具调用",
+        "工具发现与注册",
+        "身份认证与权限控制",
+        "企业系统集成",
+        "工具生态和标准竞争"
+      ],
+      "watch_signals": [
+        "主流模型和 Agent 平台对 MCP 的支持变化",
+        "MCP 服务端和客户端生态扩展",
+        "企业真实部署和集成案例",
+        "工具调用安全和权限管理标准",
+        "MCP 与其他工具调用协议的竞争或融合",
+        "开发者工具和 SaaS 产品开放 Agent 接口",
+        "工具调用的稳定性和互操作性改善"
+      ],
+      "verification_metrics": [
+        "主流平台支持情况",
+        "活跃 MCP 服务端数量",
+        "企业采用案例",
+        "实际工具调用成功率",
+        "协议兼容性",
+        "相关开发者和招聘需求"
+      ],
+      "counter_signals": [
+        "生态增长但实际生产采用率低",
+        "不同平台之间兼容性持续不足",
+        "安全风险阻碍企业部署",
+        "封闭式 API 或其他协议取代开放连接方式",
+        "协议复杂度增加但开发者收益有限"
+      ],
+      "observation_purpose": "判断 Agent 是否正在形成新的软件能力调用基础设施，以及全栈工程师如何构建可组合、可验证、可被 Agent 调用的开发者能力。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立协议生态和实际采用情况基线"
+      }
+    },
+    {
+      "id": "ai-native-business",
+      "topic": "AI Native 产品与商业模式",
+      "layer": "核心观察",
+      "priority": 4,
+      "core_question": "AI 是否正在催生新的产品形态、用户需求和可持续商业模式？",
+      "scope": [
+        "AI Native SaaS",
+        "AI Agent 产品",
+        "个人开发者产品",
+        "企业 AI 应用",
+        "订阅与按量付费模式",
+        "全球化软件产品"
+      ],
+      "watch_signals": [
+        "具有明确用户需求的 AI Native 产品出现",
+        "AI 产品从概念验证进入规模化商业应用",
+        "新的软件交互和产品使用方式出现",
+        "AI 产品付费转化和留存表现",
+        "小团队利用 AI 实现传统软件团队规模的产品交付",
+        "传统 SaaS 被 AI 原生产品替代或重构",
+        "企业 AI 应用预算和采购方式变化"
+      ],
+      "verification_metrics": [
+        "付费用户数量",
+        "用户留存率",
+        "收入增长",
+        "获客成本",
+        "推理成本",
+        "毛利率",
+        "产品使用频率",
+        "企业续约率"
+      ],
+      "counter_signals": [
+        "产品使用量增长但付费意愿不足",
+        "推理成本长期侵蚀利润",
+        "产品容易被基础模型厂商复制",
+        "用户留存率持续偏低",
+        "AI 功能没有产生可量化的业务收益"
+      ],
+      "observation_purpose": "发现 AI 带来的产品机会，判断个人开发者和小团队可以进入的市场，以及技术能力如何转化为商业价值。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集产品商业化和用户采用案例"
+      }
+    },
+    {
+      "id": "polysilicon-cycle",
+      "topic": "光伏多晶硅产业周期",
+      "layer": "核心观察",
+      "priority": 5,
+      "core_question": "光伏多晶硅产业链的供需、价格、库存和产能变化是否正在形成新的周期拐点？",
+      "scope": [
+        "多晶硅价格",
+        "产业库存",
+        "产能与开工率",
+        "硅片、电池片和组件",
+        "行业竞争格局",
+        "产能出清与技术路线"
+      ],
+      "watch_signals": [
+        "多晶硅价格持续变化",
+        "产业库存变化",
+        "主要企业开工率和减停产情况",
+        "新增产能投产及延期情况",
+        "行业兼并重组和退出事件",
+        "头部企业成本和技术优势变化",
+        "硅片、电池片和组件价格传导",
+        "终端装机需求变化"
+      ],
+      "verification_metrics": [
+        "多晶硅现货及长单价格",
+        "产业库存",
+        "企业开工率",
+        "有效产能",
+        "新增和退出产能",
+        "单位生产成本",
+        "硅片及组件价格",
+        "全球光伏装机量"
+      ],
+      "counter_signals": [
+        "库存下降仅由短期减产造成",
+        "价格上涨无法持续",
+        "新增产能重新释放",
+        "终端需求低于预期",
+        "行业库存再次快速累积",
+        "成本优势变化导致竞争格局重新调整"
+      ],
+      "observation_purpose": "理解光伏产业周期和多晶硅供需变化，识别行业风险、竞争格局变化及产业链机会。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立价格、库存、开工率和产能基线"
+      }
+    },
+    {
+      "id": "energy-industrial-digitalization",
+      "topic": "新能源与工业数字化",
+      "layer": "核心观察",
+      "priority": 6,
+      "core_question": "AI、软件和自动化技术正在如何改变能源及制造业的生产、管理和运营模式？",
+      "scope": [
+        "智慧工厂",
+        "工业软件",
+        "工业 AI",
+        "设备预测性维护",
+        "生产数据平台",
+        "能源管理系统",
+        "工业自动化"
+      ],
+      "watch_signals": [
+        "制造企业引入 AI 生产系统的案例",
+        "工业数据平台和数字孪生应用",
+        "生产过程自动化程度变化",
+        "能源管理和能耗优化系统落地",
+        "工业 Agent 和工作流自动化",
+        "工业软件架构和部署模式变化",
+        "传统制造业务与 AI 系统深度集成"
+      ],
+      "verification_metrics": [
+        "企业数字化投入",
+        "工业 AI 生产部署案例",
+        "设备综合效率 OEE",
+        "单位产品能耗",
+        "生产异常率",
+        "设备停机时间",
+        "人工流程自动化比例",
+        "项目投资回报周期"
+      ],
+      "counter_signals": [
+        "数字化项目停留在展示层面",
+        "数据质量不足导致 AI 系统无法落地",
+        "项目成本高于实际收益",
+        "系统难以与现有工业设备集成",
+        "企业缺乏持续运维和组织配套能力"
+      ],
+      "observation_purpose": "寻找软件工程、AI 和新能源制造业之间的真实交叉机会，判断工业数字化的技术需求和产品切入点。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "收集工业 AI 和智慧工厂真实落地案例"
+      }
+    },
+    {
+      "id": "global-ai-infrastructure",
+      "topic": "全球 AI 基础设施与算力竞争",
+      "layer": "战略观察",
+      "priority": 7,
+      "core_question": "全球 AI 竞争正在如何改变算力、芯片、数据中心和基础设施的投资与产业格局？",
+      "scope": [
+        "AI 芯片",
+        "GPU 与加速器",
+        "数据中心",
+        "云计算",
+        "模型训练与推理",
+        "算力成本",
+        "全球算力竞争"
+      ],
+      "watch_signals": [
+        "主要 AI 芯片厂商技术和产品变化",
+        "大型云厂商资本开支变化",
+        "全球数据中心建设和区域布局",
+        "训练和推理成本变化",
+        "国产 AI 芯片和算力基础设施进展",
+        "算力供需和供应链限制",
+        "模型能力与算力投入之间的关系",
+        "AI 基础设施商业化模式变化"
+      ],
+      "verification_metrics": [
+        "主要云厂商资本开支",
+        "数据中心建设规模",
+        "GPU 及加速器供应情况",
+        "单位推理成本",
+        "算力租赁价格",
+        "芯片交付周期",
+        "数据中心利用率",
+        "AI 基础设施收入"
+      ],
+      "counter_signals": [
+        "算力投资增长但实际利用率不足",
+        "训练需求增速放缓导致算力供给过剩",
+        "推理成本快速下降削弱大规模算力扩张的必要性",
+        "主要云厂商削减 AI 相关资本开支",
+        "供应链瓶颈缓解后竞争格局重新洗牌"
+      ],
+      "observation_purpose": "理解全球 AI 竞争的底层基础设施逻辑，识别算力、芯片和数据中心产业链的变化趋势与机会。",
+      "initial_state": {
+        "status": "待建立基线",
+        "current_judgment": null,
+        "confidence": null,
+        "evidence_for": [],
+        "evidence_against": [],
+        "baseline": null,
+        "last_reviewed": null,
+        "next_action": "建立算力投资、供给和成本基线"
+      }
+    }
+  ]
+}

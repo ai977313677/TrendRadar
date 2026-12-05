@@ -390,6 +390,44 @@ class NewsAnalyzer:
             print(f"[AI 趋势对比] 失败，跳过: {e}")
             return None
 
+    def _run_watchlist_update(self, ai_result, stats, rss_items, search_items) -> Optional[Dict]:
+        """长期观察清单更新（定制 G7，连续研判）
+
+        分析成功后执行：读取长期观察状态（ai_intelligence/watchlist.json），
+        结合当日新闻与本次分析结论产出增量 patch，由 WatchlistManager 校验合并后写回。
+        每天最多更新一次（当日快照已存在即跳过）。
+        任何失败都不影响主流程（返回 None，静默跳过）。
+        """
+        try:
+            wl_config = self.ctx.config.get("AI_ANALYSIS", {}).get("WATCHLIST") or {}
+            if not wl_config.get("ENABLED", True):
+                return None
+
+            from trendradar.ai.watchlist import WatchlistManager, already_updated_today
+            from trendradar.core.loader import _resolve_ai_config, AI_ROLE_WATCHLIST
+
+            storage = self.ctx.get_storage_manager()
+            date = self.ctx.format_date()
+            # 每天最多一次：早间分析窗口成功研判后，后续窗口不再重复消耗模型
+            if already_updated_today(storage, date):
+                print("[长期观察] 今天已更新过观察清单，跳过")
+                return None
+
+            # 模型走 ai.roles.watchlist 档案（profiles 非空时默认绑 strong）
+            ai_config = _resolve_ai_config(self.ctx.config.get("AI", {}), AI_ROLE_WATCHLIST)
+            manager = WatchlistManager(
+                ai_config=ai_config,
+                watchlist_config=wl_config,
+                storage_manager=storage,
+                get_time_func=self.ctx.get_time,
+                debug=self.ctx.config.get("DEBUG", False),
+            )
+            state = manager.run_update(ai_result, stats, rss_items, search_items)
+            return state
+        except Exception as e:
+            print(f"[长期观察] 更新失败（不影响主流程）: {e}")
+            return None
+
     def _apply_analysis_policy(self, ai_stats, ai_rss_stats, id_to_name):
         """逐源参与策略（定制 G2）：剔除 analysis=false 的源，返回 (stats, rss_stats)"""
         policy = self.ctx.source_policy
@@ -940,6 +978,7 @@ class NewsAnalyzer:
         # AI 分析（如果启用，用于 HTML 报告；支持纯 RSS/纯联网搜索模式）
         ai_result = None
         ai_diff = None
+        watchlist_state = None  # 长期观察清单（定制 G7），分析成功后更新
         ai_config = self.ctx.config.get("AI_ANALYSIS", {})
         has_ai_input = bool(
             stats
@@ -966,6 +1005,13 @@ class NewsAnalyzer:
                 and self.ctx.config.get("AI", {}).get("AI_DIFF_ENABLED", True)
             ):
                 ai_diff = self._run_ai_diff(ai_result)
+
+            # 长期观察清单更新（定制 G7）：分析成功后，结合当日新闻与本次分析结论，
+            # 对长期观察主题做增量研判（每天最多一次，独立于新闻筛选与分析）
+            if ai_result is not None and getattr(ai_result, "success", False):
+                watchlist_state = self._run_watchlist_update(
+                    ai_result, stats, rss_items, search_items
+                )
 
         # 翻译 RSS、独立展示区与联网搜索内容（如果启用）— 在 HTML 生成前执行，确保网页版也能展示翻译内容
         trans_config = self.ctx.config.get("AI_TRANSLATION", {})
@@ -1079,6 +1125,7 @@ class NewsAnalyzer:
                 ai_diff=ai_diff,
                 summaries=json_summaries or None,
                 fulltexts=getattr(self, "_enrich_fulltexts", None) or None,
+                watchlist_state=watchlist_state,  # 定制 G7：None 时回载已持久化状态
             )
 
         return stats, html_file, ai_result, rss_items, standalone_data, rss_new_items, search_items, search_new_items

@@ -3,10 +3,11 @@
 静态 JSON 导出器（定制 G3）
 
 APP 唯一数据契约（契约 v3，全 camelCase，缺失值一律 null 不省略键）：
-- index.json           当前快照（stats/news/hotlist/rss/sources/aiBlocks/counts）
+- index.json           当前快照（stats/news/hotlist/rss/sources/aiBlocks/counts/watchlistOverview）
 - days.json            天级索引 [{date, newsCount, rssCount, aiRuns, matched}]
 - days/{date}.json     天级聚合（当天 union 条目 + 各轮 runs + countCurve）
 - {date}/{hh-mm}.json  当轮完整快照（与 index.json 同构，便于回放）
+- watchlist.json       长期观察清单运行状态（定制 G7，连续研判）
 
 本模块只负责构造 JSON 字符串；落盘/S3 统一委托 storage.save_json_report()。
 """
@@ -163,6 +164,7 @@ class JsonExporter:
         rss_name_to_id: Optional[Dict[str, str]] = None,
         summaries: Optional[Dict[str, str]] = None,
         fulltexts: Optional[Dict[str, str]] = None,
+        watchlist_state: Optional[Dict[str, Any]] = None,
     ) -> Optional[str]:
         """导出全部契约文件；返回 index.json 的存储键（便于日志），失败返回 None"""
         try:
@@ -170,10 +172,22 @@ class JsonExporter:
             rss_name_to_id = rss_name_to_id or {}
             counts = counts or {}
 
+            # 长期观察清单（定制 G7）：分析轮次传入更新后的状态；
+            # 非分析轮次回载已持久化状态，避免 index.json 的观察概览被覆盖丢失
+            watchlist_state = watchlist_state or self._get("watchlist.json")
+            if watchlist_state:
+                self._put("watchlist.json", watchlist_state)
+                from trendradar.ai.watchlist import build_watchlist_overview
+                watchlist_overview, watchlist_updated_at = build_watchlist_overview(watchlist_state)
+            else:
+                watchlist_overview, watchlist_updated_at = [], None
+
             index = self._build_index(
                 now, report_mode, new_titles, hotlist_groups, rss_groups,
                 standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
                 summaries,
+                watchlist_overview=watchlist_overview,
+                watchlist_updated_at=watchlist_updated_at,
             )
             self._put(INDEX_FILENAME, index)
 
@@ -192,6 +206,8 @@ class JsonExporter:
         self, now, report_mode, new_titles, hotlist_groups, rss_groups,
         standalone_data, ai_result, ai_diff, counts, name_to_id, rss_name_to_id,
         summaries=None,
+        watchlist_overview: Optional[List[Dict[str, Any]]] = None,
+        watchlist_updated_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         ai_blocks = _ai_blocks(ai_result)
         return {
@@ -215,6 +231,9 @@ class JsonExporter:
             "aiGeneratedAt": ai_result.generated_at if isinstance(ai_result, PersistedAIAnalysis) else None,
             "aiPersisted": isinstance(ai_result, PersistedAIAnalysis),
             "counts": self._counts_payload(counts),
+            # 长期观察清单概览（定制 G7）：缺失时为 null，不省略键
+            "watchlistOverview": watchlist_overview or [],
+            "watchlistUpdatedAt": watchlist_updated_at,
         }
 
     def _build_stats(self, counts: Dict[str, int]) -> List[Dict[str, Any]]:
