@@ -272,6 +272,8 @@ class AIAnalyzer:
                     result = retry_result
                 else:
                     print("[AI] JSON 修复失败，使用原始文本兜底")
+                    head = (response or "")[:120].replace("\n", " ")
+                    print(f"[AI] 原始响应开头: {head}")
 
             # 如果配置未启用 RSS 分析，强制清空 AI 返回的 RSS 洞察
             if not self.include_rss:
@@ -730,7 +732,33 @@ class AIAnalyzer:
         except json.JSONDecodeError as e:
             parse_error = e
 
-        # 第二步：json_repair 本地修复
+        # 第二步：提取首个 { 或 [ 到最后一个 } 或 ] 的子串重试
+        # （处理模型输出前后夹带说明文字、或未用代码块包裹的情况）
+        if data is None:
+            open_candidates = [i for i in (json_str.find("{"), json_str.find("[")) if i != -1]
+            first_brace = min(open_candidates) if open_candidates else -1
+            last_close = max(json_str.rfind("}"), json_str.rfind("]"))
+            if 0 <= first_brace < last_close:
+                candidate = json_str[first_brace : last_close + 1]
+                if candidate != json_str:
+                    try:
+                        data = json.loads(candidate)
+                        json_str = candidate
+                        parse_error = None
+                        print("[AI] JSON 子串提取成功")
+                    except json.JSONDecodeError:
+                        try:
+                            from json_repair import repair_json as _repair_sub
+                            repaired_sub = _repair_sub(candidate, return_objects=True)
+                            if isinstance(repaired_sub, dict):
+                                data = repaired_sub
+                                json_str = candidate
+                                parse_error = None
+                                print("[AI] JSON 子串+本地修复成功")
+                        except Exception:
+                            pass
+
+        # 第三步：json_repair 本地修复
         if data is None:
             try:
                 from json_repair import repair_json
@@ -744,7 +772,10 @@ class AIAnalyzer:
         # 两步都失败，记录错误（后续由 analyze 方法的重试机制处理）
         if data is None:
             if parse_error:
-                error_context = json_str[max(0, parse_error.pos - 30):parse_error.pos + 30] if json_str and parse_error.pos else ""
+                if parse_error.pos and parse_error.pos < len(json_str):
+                    error_context = json_str[max(0, parse_error.pos - 30):parse_error.pos + 30]
+                else:
+                    error_context = json_str[:60]
                 result.error = f"JSON 解析错误 (位置 {parse_error.pos}): {parse_error.msg}"
                 if error_context:
                     result.error += f"，上下文: ...{error_context}..."
